@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const repositoryRoot = path.resolve(process.cwd(), "../..");
+const repositoryRoot = new URL("../../../", import.meta.url);
 const publicActorBoundaries = [
   "convex/profileInvites.ts",
   "convex/profileMembers.ts",
@@ -12,7 +11,7 @@ const publicActorBoundaries = [
 ];
 
 function source(relativePath: string) {
-  return readFileSync(path.join(repositoryRoot, relativePath), "utf8");
+  return readFileSync(new URL(relativePath, repositoryRoot), "utf8");
 }
 
 describe("Convex authenticated-actor boundary", () => {
