@@ -1,11 +1,11 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAuthenticatedUser, requireProfileCapability } from "./guards";
+import { requireAuthenticatedUser, requireOwnerMemberListing } from "./guards";
 
 export const listMembers = query({
   args: { profileId: v.id("profiles") },
   handler: async (ctx, args) => {
-    await requireProfileCapability(ctx, args.profileId, "profiles:view");
+    await requireOwnerMemberListing(ctx, args.profileId);
     return await ctx.db
       .query("accessGrants")
       .withIndex("by_profile", (q) => q.eq("profileId", args.profileId))

@@ -1,8 +1,13 @@
 import { FAMILY_TENANT_MIGRATION_VERSION, resolveFamilyTenantConfig } from "@storytime/validators";
 import { mutation, query } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { requireAuthenticatedUser, requireFamilyCapability } from "./guards";
+import {
+  requireAuthenticatedUser,
+  requireFamilyCapability,
+  canListOwnedProfileFamily,
+} from "./guards";
 import { now } from "./lib/time";
 
 const profileArgs = {
@@ -57,24 +62,40 @@ export const createMine = mutation({
   handler: createSyntheticProfile,
 });
 
+async function listOwnedProfiles(ctx: QueryCtx) {
+  const user = await requireAuthenticatedUser(ctx);
+  const profiles = await ctx.db
+    .query("profiles")
+    .withIndex("by_owner", (q) => q.eq("ownerUserId", user._id))
+    .collect();
+  const familyAccess = new Map<Id<"families">, boolean>();
+  const visibleProfiles: typeof profiles = [];
+  for (const profile of profiles) {
+    const { familyId, status, tenantMigrationVersion } = profile;
+    if (
+      !familyId ||
+      status !== "active" ||
+      tenantMigrationVersion !== FAMILY_TENANT_MIGRATION_VERSION
+    ) {
+      continue;
+    }
+
+    let allowed = familyAccess.get(familyId);
+    if (allowed === undefined) {
+      allowed = await canListOwnedProfileFamily(ctx, familyId, user);
+      familyAccess.set(familyId, allowed);
+    }
+    if (allowed) visibleProfiles.push(profile);
+  }
+  return visibleProfiles;
+}
+
 export const listMine = query({
   args: {},
-  handler: async (ctx) => {
-    const owner = await requireAuthenticatedUser(ctx);
-    return ctx.db
-      .query("profiles")
-      .withIndex("by_owner", (q) => q.eq("ownerUserId", owner._id))
-      .collect();
-  },
+  handler: listOwnedProfiles,
 });
 
 export const listByOwner = query({
   args: {},
-  handler: async (ctx) => {
-    const owner = await requireAuthenticatedUser(ctx);
-    return ctx.db
-      .query("profiles")
-      .withIndex("by_owner", (q) => q.eq("ownerUserId", owner._id))
-      .collect();
-  },
+  handler: listOwnedProfiles,
 });

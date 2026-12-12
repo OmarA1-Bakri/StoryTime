@@ -3,13 +3,16 @@ import {
   FAMILY_MEMBER_SCHEMA_VERSION,
   FAMILY_MEMBERSHIP_MIGRATION_VERSION,
   FAMILY_PROFILE_ASSIGNMENT_SCHEMA_VERSION,
+  FAMILY_TENANT_MIGRATION_VERSION,
   decideLegacyAssignmentWrite,
   decideLegacyMemberWrite,
+  familyTenantMetadataSchema,
   planLegacyMembershipMigration,
 } from "@storytime/validators";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
+import { requireCanonicalOwnerMembership } from "./lib/familyMembership";
 import { now } from "./lib/time";
 
 function adultStatus(adult: Doc<"users"> | null): "active" | "disabled" | "deleted" | "missing" {
@@ -32,9 +35,22 @@ export const backfillProfileGrants = internalMutation({
 
     const profile = await ctx.db.get(args.profileId);
     if (!profile || !profile.familyId) throw new Error("membership_migration_profile_missing");
+    if (
+      profile.status !== "active" ||
+      profile.tenantMigrationVersion !== FAMILY_TENANT_MIGRATION_VERSION
+    ) {
+      throw new Error("membership_migration_profile_unavailable");
+    }
     const family = await ctx.db.get(profile.familyId);
     if (!family || family.status !== "active")
       throw new Error("membership_migration_family_missing");
+    if (!familyTenantMetadataSchema.safeParse(family).success) {
+      throw new Error("membership_migration_family_metadata_invalid");
+    }
+    if (profile.ownerUserId !== family.ownerUserId) {
+      throw new Error("membership_migration_profile_owner_mismatch");
+    }
+    await requireCanonicalOwnerMembership(ctx, family);
 
     const page = await ctx.db
       .query("accessGrants")
@@ -62,7 +78,7 @@ export const backfillProfileGrants = internalMutation({
         legacyRole: grant.role,
         legacyStatus: grant.status,
         adultStatus: adultStatus(adult),
-        profileOwnerMatchesFamilyOwner: profile.ownerUserId === family.ownerUserId,
+        profileOwnerMatchesFamilyOwner: true,
         isFamilyOwner: grant.adultUserId === family.ownerUserId,
       });
       if (plan.action === "ignore") {

@@ -18,24 +18,57 @@ function isActiveAdult(user: Doc<"users"> | null) {
   );
 }
 
-export async function requireCanonicalOwnerMembership(
-  ctx: QueryCtx | MutationCtx,
-  family: Doc<"families">,
-) {
-  const owners = await ctx.db
+function ownerAdultMemberships(ctx: QueryCtx | MutationCtx, family: Doc<"families">) {
+  return ctx.db
+    .query("familyMembers")
+    .withIndex("by_family_adult", (q) =>
+      q.eq("familyId", family._id).eq("adultUserId", family.ownerUserId),
+    )
+    .take(2);
+}
+
+function activeOwnerMemberships(ctx: QueryCtx | MutationCtx, family: Doc<"families">) {
+  return ctx.db
     .query("familyMembers")
     .withIndex("by_family_role_status", (q) =>
       q.eq("familyId", family._id).eq("role", "owner").eq("status", "active"),
     )
     .take(2);
-  if (
-    owners.length !== 1 ||
-    owners[0].adultUserId !== family.ownerUserId ||
-    !familyMemberPolicyMetadataSchema.safeParse(owners[0]).success
-  ) {
+}
+
+function isCanonicalOwnerRow(membership: Doc<"familyMembers">) {
+  return (
+    membership.role === "owner" &&
+    membership.status === "active" &&
+    membership.canInviteApprovedAdults &&
+    familyMemberPolicyMetadataSchema.safeParse(membership).success
+  );
+}
+
+async function requireSoleActiveOwner(
+  ctx: QueryCtx | MutationCtx,
+  family: Doc<"families">,
+  memberId: Id<"familyMembers">,
+) {
+  const owners = await activeOwnerMemberships(ctx, family);
+  if (owners.length !== 1 || owners[0]._id !== memberId) {
     throw new Error("family_owner_invariant_broken");
   }
-  return owners[0];
+}
+
+export async function requireCanonicalOwnerMembership(
+  ctx: QueryCtx | MutationCtx,
+  family: Doc<"families">,
+) {
+  const owner = await ctx.db.get(family.ownerUserId);
+  if (!isActiveAdult(owner)) throw new Error("family_owner_invariant_broken");
+
+  const memberships = await ownerAdultMemberships(ctx, family);
+  if (memberships.length !== 1 || !isCanonicalOwnerRow(memberships[0])) {
+    throw new Error("family_owner_invariant_broken");
+  }
+  await requireSoleActiveOwner(ctx, family, memberships[0]._id);
+  return memberships[0];
 }
 
 export async function ensureCanonicalOwnerMembership(
@@ -46,34 +79,18 @@ export async function ensureCanonicalOwnerMembership(
   const owner = await ctx.db.get(family.ownerUserId);
   if (!isActiveAdult(owner)) throw new Error("family_owner_inactive");
 
-  const memberships = await ctx.db
-    .query("familyMembers")
-    .withIndex("by_family_adult", (q) =>
-      q.eq("familyId", family._id).eq("adultUserId", family.ownerUserId),
-    )
-    .take(2);
+  const memberships = await ownerAdultMemberships(ctx, family);
   if (memberships.length > 1) throw new Error("family_owner_membership_conflict");
   if (memberships.length === 1) {
     const membership = memberships[0];
-    const parsed = familyMemberPolicyMetadataSchema.safeParse(membership);
-    if (
-      !parsed.success ||
-      membership.role !== "owner" ||
-      membership.status !== "active" ||
-      !membership.canInviteApprovedAdults
-    ) {
+    if (!isCanonicalOwnerRow(membership)) {
       throw new Error("family_owner_membership_conflict");
     }
-    await requireCanonicalOwnerMembership(ctx, family);
+    await requireSoleActiveOwner(ctx, family, membership._id);
     return membership._id;
   }
 
-  const existingOwners = await ctx.db
-    .query("familyMembers")
-    .withIndex("by_family_role_status", (q) =>
-      q.eq("familyId", family._id).eq("role", "owner").eq("status", "active"),
-    )
-    .take(1);
+  const existingOwners = await activeOwnerMemberships(ctx, family);
   if (existingOwners.length !== 0) throw new Error("family_owner_membership_conflict");
 
   const timestamp = now();
@@ -91,6 +108,6 @@ export async function ensureCanonicalOwnerMembership(
     createdAt: timestamp,
     updatedAt: timestamp,
   });
-  await requireCanonicalOwnerMembership(ctx, family);
+  await requireSoleActiveOwner(ctx, family, memberId);
   return memberId;
 }

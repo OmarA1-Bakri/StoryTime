@@ -8,11 +8,12 @@ import {
 import type { FamilyCapability } from "@storytime/validators";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { assert } from "./lib/errors";
+import { assert, DomainError } from "./lib/errors";
 import { requireCanonicalOwnerMembership } from "./lib/familyMembership";
 
 type FamilyCapabilityOptions = {
   profileId?: Id<"profiles">;
+  profileOwnerUserId?: Id<"users">;
   recentAuthenticationVerified?: boolean;
   consentVerified?: boolean;
   entitlementVerified?: boolean;
@@ -49,6 +50,12 @@ export async function requireFamilyCapability(
   familyTenantMetadataSchema.parse(family);
 
   await requireCanonicalOwnerMembership(ctx, family);
+
+  assert(
+    options.profileOwnerUserId === undefined || family.ownerUserId === options.profileOwnerUserId,
+    "profile_tenant_mismatch",
+    "Profile does not belong to the family owner",
+  );
 
   const memberships = await ctx.db
     .query("familyMembers")
@@ -107,6 +114,20 @@ export async function requireFamilyCapability(
   return { family, member: storedMembership };
 }
 
+async function requireActiveProfile(ctx: QueryCtx | MutationCtx, profileId: Id<"profiles">) {
+  const profile = await ctx.db.get(profileId);
+  const familyId = profile?.familyId;
+  assert(
+    profile &&
+      familyId &&
+      profile.status === "active" &&
+      profile.tenantMigrationVersion === FAMILY_TENANT_MIGRATION_VERSION,
+    "profile_unavailable",
+    "Profile is unavailable or has not completed tenant migration",
+  );
+  return { profile, familyId, ownerUserId: profile.ownerUserId };
+}
+
 export async function requireProfileCapability(
   ctx: QueryCtx | MutationCtx,
   profileId: Id<"profiles">,
@@ -114,20 +135,43 @@ export async function requireProfileCapability(
   gates: FamilyCapabilityOptions = {},
 ) {
   const user = await requireAuthenticatedUser(ctx);
-  const profile = await ctx.db.get(profileId);
-  assert(
-    profile &&
-      profile.status === "active" &&
-      profile.familyId &&
-      profile.tenantMigrationVersion === FAMILY_TENANT_MIGRATION_VERSION,
-    "profile_unavailable",
-    "Profile is unavailable or has not completed tenant migration",
-  );
-  const authorization = await requireFamilyCapability(ctx, profile.familyId, capability, {
+  const { profile, familyId, ownerUserId } = await requireActiveProfile(ctx, profileId);
+  const authorization = await requireFamilyCapability(ctx, familyId, capability, {
     ...gates,
     consentVerified: gates.consentVerified,
     profileId,
+    profileOwnerUserId: ownerUserId,
     authenticatedUser: user,
   });
   return { user, profile, ...authorization };
+}
+
+export async function requireOwnerMemberListing(
+  ctx: QueryCtx | MutationCtx,
+  profileId: Id<"profiles">,
+) {
+  const user = await requireAuthenticatedUser(ctx);
+  const { profile, familyId, ownerUserId } = await requireActiveProfile(ctx, profileId);
+  const authorization = await requireFamilyCapability(ctx, familyId, "members:list", {
+    profileOwnerUserId: ownerUserId,
+    authenticatedUser: user,
+  });
+  return { user, profile, ...authorization };
+}
+
+export async function canListOwnedProfileFamily(
+  ctx: QueryCtx,
+  familyId: Id<"families">,
+  user: Doc<"users">,
+) {
+  try {
+    await requireFamilyCapability(ctx, familyId, "profiles:view", {
+      profileOwnerUserId: user._id,
+      authenticatedUser: user,
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "family_missing") return false;
+    throw error;
+  }
 }
