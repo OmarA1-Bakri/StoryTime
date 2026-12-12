@@ -1,4 +1,5 @@
 export * from "./access";
+export * from "./childSlot";
 export * from "./clerkIdentity";
 export * from "./connectionHealth";
 export * from "./consent";
