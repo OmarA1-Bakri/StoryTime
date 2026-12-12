@@ -34,12 +34,20 @@ ST-102 does not infer parental consent from the acting adult's legacy consent re
 call capabilities remain denied unless a later authoritative server path supplies the verified
 guardian-to-child consent gate.
 
+## Owner authority
+
+`families.ownerUserId` is the only owner source. `ensureCanonicalOwnerMembership` creates or reuses
+the single active owner membership during family creation/replay and the separate legacy owner/family
+backfill (`families.backfillOwnerProfiles`). `requireFamilyCapability` re-checks that invariant
+through `requireCanonicalOwnerMembership` before any capability decision. Missing, duplicate,
+inactive, mismatched, or future-version owner membership fails closed.
+
 ## Additive legacy migration
 
-`familyMembers.backfillProfileGrants` is internal-only and cursor-bounded to 1-100 grants per batch.
-It creates the canonical owner only from `families.ownerUserId`. An active non-owner legacy grant
-can create or reuse one non-delegating `approved_adult` member plus one active profile assignment.
-It never promotes `co_parent`, `grandparent`, or `guardian` to canonical guardian.
+`familyMembers.backfillProfileGrants` is internal-only and cursor-bounded to 1–100 grants per batch.
+It does not create or repair owner membership. An active non-owner legacy grant can create or reuse
+one non-delegating `approved_adult` member plus one active profile assignment. It never promotes
+`co_parent`, `grandparent`, or `guardian` to canonical guardian.
 
 Invited grants are deferred, revoked grants are ignored, and an existing explicit replay permission
 is never downgraded. Duplicate grants, inactive adults, owner mismatches, and inconsistent or

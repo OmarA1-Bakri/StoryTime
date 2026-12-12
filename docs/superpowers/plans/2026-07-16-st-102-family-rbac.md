@@ -2,6 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Execution status (2026-07-16):** This is a historical execution plan, not a completion claim.
+> Tasks 1–5 were implemented in commits `d7e52be`–`6b6f4e6`; Task 6 local verification and the
+> evidence update were recorded at `affe556` (see
+> [current-state.md](../../current-state.md#3-branch-state)). PR #5 is open, not draft, with changes
+> requested at `affe556`, so ST-102 remains `IN_REVIEW`. Step checkboxes below preserve the original
+> execution instructions rather than live status. Remaining gates stay open: linked Convex
+> codegen/deployment, indexes, migration/concurrency rehearsal, PR review and merge, invitations
+> (`ST-104`), recent auth (`ST-112`), consent lifecycle (`ST-106`), revocation cascade,
+> repository-wide authorization (`ST-108`), and real-child readiness.
+
 **Goal:** Deliver a versioned, fail-closed family membership and profile-assignment policy whose owner, guardian, and approved-adult capabilities are explicit, server-authorized, migration-safe, and exhaustively tested.
 
 **Architecture:** Keep authorization decisions pure in `@storytime/validators`, persist canonical family membership and profile assignment records in Convex, and centralize runtime enforcement in `convex/guards.ts`. Existing `accessGrants` remain a read-only migration source; public callers never select the acting adult, and later invitation, recent-auth, consent-lifecycle, revocation-cascade, deletion, and repository-wide authorization packages remain separate gates.
@@ -44,7 +54,7 @@
 
 ---
 
-### Task 1: Lock the Explicit Capability Matrix
+### Task 1: Lock the Explicit Capability Matrix (complete, `d7e52be`)
 
 **Files:**
 
@@ -304,7 +314,7 @@ Not-tested: deployed Convex authorization"
 
 ---
 
-### Task 2: Version Canonical Records and Enforce One Owner
+### Task 2: Version Canonical Records and Enforce One Owner (complete, `789d942`)
 
 **Files:**
 
@@ -623,7 +633,7 @@ Not-tested: deployed Convex indexes and migration concurrency"
 
 ---
 
-### Task 3: Bind Public Operations to Authenticated Adult and Active Tenant
+### Task 3: Bind Public Operations to Authenticated Adult and Active Tenant (complete, `4b59360`)
 
 **Files:**
 
@@ -918,7 +928,7 @@ Not-tested: live Clerk-to-Convex request execution or authoritative ST-106 conse
 
 ---
 
-### Task 4: Make Legacy Grant Migration Conservative and Idempotent
+### Task 4: Make Legacy Grant Migration Conservative and Idempotent (complete, `55961ad`)
 
 **Files:**
 
@@ -1167,7 +1177,7 @@ Not-tested: linked Convex backfill, backup restore, index behavior, or concurren
 
 ---
 
-### Task 5: Document the Authorization Boundary and Rollback
+### Task 5: Document the Authorization Boundary and Rollback (complete, `6b6f4e6`)
 
 **Files:**
 
@@ -1309,7 +1319,7 @@ Not-tested: deployed migration and rollback rehearsal"
 
 ---
 
-### Task 6: Verify, Review, Publish, and Record Evidence
+### Task 6: Verify, Review, Publish, and Record Evidence (local evidence complete; review and deployment gates open, `affe556`)
 
 **Files:**
 

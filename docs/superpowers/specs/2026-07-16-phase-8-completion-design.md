@@ -336,21 +336,29 @@ blocked:
 
 ## 8. Current starting point
 
-The implementation resumes at `ST-102` on `codex/ST-102-family-rbac`.
+**Status snapshot (2026-07-16).** This section records the starting point and review state; it is not
+a completion claim.
 
-Current facts that remain below `DONE_VERIFIED`:
+The implementation branch is `codex/ST-102-family-rbac`; the reviewed head is `affe556`, published
+as open PR #5.
 
-- canonical integration PR #2 requires independent review and merge;
-- ST-100 and ST-101 are stacked draft PRs with local verification but missing linked/deployed
-  Convex evidence;
+Facts recorded at this snapshot that remain below `DONE_VERIFIED`:
+
+- canonical integration PR #2 requires independent review and merge and remains draft;
+- ST-100 (PR #3) remains draft and ST-101 (PR #4) is open; both are stacked with local verification
+  but missing linked/deployed Convex evidence;
+- PR #5 is open, not draft, with changes requested at `affe556`; ST-102 Tasks 1–5 and Task 6 local
+  verification are complete, but the package remains `IN_REVIEW`;
+- linked Convex codegen/deployment, index/migration/concurrency evidence, and PR review/merge remain
+  open for ST-102; recent auth, invitation lifecycle, consent lifecycle, revocation cascade,
+  repository-wide authorization, and real-child readiness remain later-package gates;
 - the LiveKit and complete AI-turn spikes remain blocked;
 - region/native compatibility and physical-device evidence remain open;
-- most production services and signing accounts are unconfigured or disconnected;
-- ST-102 has in-progress local changes that must be completed, reviewed, verified, and published
-  without claiming repo-wide authorization closure.
+- most production services and signing accounts are unconfigured or disconnected.
 
-The first execution step is to finish ST-102 truthfully, then continue through the first ready
-canonical package while tracking unresolved earlier external gates explicitly.
+The next execution step is to resolve PR #5 review findings and land ST-102 truthfully, then continue
+through the first ready canonical package while tracking unresolved earlier external gates
+explicitly.
 
 ## 9. Completion statement
 
