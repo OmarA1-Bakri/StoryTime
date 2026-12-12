@@ -72,6 +72,18 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_region_config_status", ["regionKey", "configVersion", "status"]),
 
+  provisionalChildSlots: defineTable({
+    familyId: v.id("families"),
+    ownerUserId: v.id("users"),
+    jurisdiction: v.string(),
+    ageBand: v.union(v.literal("6-8"), v.literal("9-10")),
+    schemaVersion: v.literal(1),
+    createdAt: ts,
+    expiresAt: ts,
+  })
+    .index("by_family_owner", ["familyId", "ownerUserId"])
+    .index("by_expiry", ["expiresAt"]),
+
   familyMembers: defineTable({
     familyId: v.id("families"),
     adultUserId: v.id("users"),
