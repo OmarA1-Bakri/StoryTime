@@ -9,13 +9,8 @@ export default function Dashboard() {
     <Screen>
       <Text variant="label">Adult dashboard</Text>
       <Text variant="title">Your protected family space</Text>
-      <Text>
-        Create a child profile, approve trusted adults, then start a private Adventure Call.
-      </Text>
+      <Text>Create a child profile and manage trusted family access.</Text>
       <ProfileManager />
-      <Link href="/call/connect/demo-session" asChild>
-        <Button>Start Adventure Call</Button>
-      </Link>
       <Link href="/(adult)/memory-vault" asChild>
         <Button tone="secondary">Memory Vault</Button>
       </Link>
