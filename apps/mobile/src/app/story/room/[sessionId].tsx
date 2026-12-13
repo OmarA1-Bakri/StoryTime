@@ -1,52 +1,67 @@
-import { useLocalSearchParams } from "expo-router";
-import { useAuth, useUser } from "@clerk/expo";
-import { useState } from "react";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useAuth } from "@clerk/expo";
+import { useLayoutEffect, useState } from "react";
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { StoryCall } from "../../../components/live/StoryCall";
-import { fetchLiveKitCredentials, type LiveKitCredentials } from "../../../lib/livekitCredentials";
-import { useStorySession } from "../../../lib/useStorySession";
+import { isStoryRoomSessionId, LiveKitCredentialError } from "../../../lib/livekitCredentials";
+import { createRoomAttempt, type RoomAttemptState } from "../../../lib/roomAttempt";
 
 export default function StoryRoomScreen() {
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
-  const id = sessionId ?? "demo-session";
-  const session = useStorySession(id);
-  const { getToken } = useAuth();
-  const { user } = useUser();
-  const [credentials, setCredentials] = useState<LiveKitCredentials | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
+  const { sessionId } = useLocalSearchParams<{ sessionId?: string | string[] }>();
+  const id = isStoryRoomSessionId(sessionId) ? sessionId : null;
+  const auth = useAuth();
+  const signedIn = auth.isSignedIn === true && Boolean(auth.userId && auth.sessionId);
 
-  async function joinRoom() {
-    setJoining(true);
-    setError(null);
-    try {
-      const sessionToken = await getToken();
-      const result = await fetchLiveKitCredentials(
-        {
-          sessionId: id,
-          displayName:
-            user?.fullName || user?.primaryEmailAddress?.emailAddress || "StoryTime adult",
-          participantType: "remote_adult",
-        },
-        sessionToken,
-      );
-      setCredentials(result);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to join the story room");
-    } finally {
-      setJoining(false);
-    }
-  }
+  return (
+    <RoomAccess
+      key={JSON.stringify([id, auth.isLoaded, signedIn, auth.userId, auth.sessionId])}
+      sessionId={id}
+      authLoaded={auth.isLoaded}
+      signedIn={signedIn}
+      getToken={auth.getToken}
+    />
+  );
+}
 
-  if (credentials) {
-    return (
-      <StoryCall
-        credentials={credentials}
-        onConnected={session.join}
-        onDisconnected={session.leave}
-        onError={setError}
-      />
-    );
+function RoomAccess({
+  sessionId,
+  authLoaded,
+  signedIn,
+  getToken,
+}: {
+  sessionId: string | null;
+  authLoaded: boolean;
+  signedIn: boolean;
+  getToken: () => Promise<string | null>;
+}) {
+  const navigation = useNavigation();
+  const router = useRouter();
+  const [state, setState] = useState<RoomAttemptState>({ status: "idle" });
+  const [attempt] = useState(() => createRoomAttempt(setState));
+
+  useLayoutEffect(() => {
+    if (navigation.isFocused()) attempt.activate();
+    const removeFocus = navigation.addListener("focus", attempt.activate);
+    const removeBlur = navigation.addListener("blur", attempt.cancel);
+    return () => {
+      attempt.cancel();
+      removeFocus();
+      removeBlur();
+    };
+  }, [attempt, navigation]);
+
+  const joining = state.status === "joining";
+  const canJoin = Boolean(sessionId && authLoaded && signedIn && !joining);
+  const error = !sessionId
+    ? new LiveKitCredentialError("invalid_session").message
+    : authLoaded && !signedIn
+      ? new LiveKitCredentialError("missing_authentication").message
+      : state.status === "failed"
+        ? state.message
+        : null;
+
+  function leaveRoom() {
+    attempt.cancel();
+    router.replace(signedIn ? "/(adult)/dashboard" : "/(auth)/onboarding");
   }
 
   return (
@@ -54,9 +69,11 @@ export default function StoryRoomScreen() {
       <View style={styles.card}>
         <Text style={styles.eyebrow}>Story room</Text>
         <Text style={styles.title}>Shared adventure session</Text>
-        <Text style={styles.body}>
-          Session {id} is {session.status}.
-        </Text>
+        {sessionId && !authLoaded ? (
+          <Text accessibilityLiveRegion="polite" style={styles.body}>
+            Checking sign-in…
+          </Text>
+        ) : null}
         {error ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
@@ -65,13 +82,22 @@ export default function StoryRoomScreen() {
         <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: !canJoin, busy: joining }}
             style={styles.button}
-            onPress={joinRoom}
-            disabled={joining}
+            onPress={() => {
+              if (canJoin) void attempt.join(sessionId, getToken);
+            }}
+            disabled={!canJoin}
           >
-            <Text style={styles.buttonText}>{joining ? "Joining…" : "Join live room"}</Text>
+            <Text style={styles.buttonText}>
+              {joining
+                ? "Checking room access…"
+                : state.status === "failed"
+                  ? "Try again"
+                  : "Join live room"}
+            </Text>
           </Pressable>
-          <Pressable style={styles.secondaryButton} onPress={session.leave}>
+          <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={leaveRoom}>
             <Text style={styles.secondaryButtonText}>Leave</Text>
           </Pressable>
         </View>
