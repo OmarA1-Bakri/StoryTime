@@ -27,5 +27,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         run: pnpm --filter @storytime/web exec playwright install --with-deps chromium
+      - name: Install FFmpeg and ffprobe
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
       - name: Run merge gate
         run: pnpm check
