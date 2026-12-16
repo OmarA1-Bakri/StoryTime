@@ -1,6 +1,13 @@
-import { mutation, query } from "./_generated/server";
+import { query } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAuthenticatedUser, requireOwnerMemberListing } from "./guards";
+import { requireOwnerMemberListing } from "./guards";
+import { acceptInvitation, createInvitation } from "./invitations";
+
+/**
+ * Legacy owner-only member/invite listing is preserved unchanged. The canonical ST-104 lifecycle
+ * lives in `convex/invitations.ts`; the two mutation stubs are now thin compatibility wrappers so
+ * no caller can hit the old `invitation_lifecycle_not_implemented` path.
+ */
 
 export const listInvites = query({
   args: { profileId: v.id("profiles") },
@@ -14,22 +21,6 @@ export const listInvites = query({
   },
 });
 
-export const createInvite = mutation({
-  args: {
-    profileId: v.id("profiles"),
-    invitedUserId: v.id("users"),
-    role: v.literal("approved_adult"),
-  },
-  handler: async (ctx) => {
-    await requireAuthenticatedUser(ctx);
-    throw new Error("invitation_lifecycle_not_implemented");
-  },
-});
+export const createInvite = createInvitation;
 
-export const acceptInvite = mutation({
-  args: { profileId: v.id("profiles") },
-  handler: async (ctx) => {
-    await requireAuthenticatedUser(ctx);
-    throw new Error("invitation_lifecycle_not_implemented");
-  },
-});
+export const acceptInvite = acceptInvitation;

@@ -6,8 +6,10 @@ import {
   familyTenantMetadataSchema,
 } from "@storytime/validators";
 import type { FamilyCapability } from "@storytime/validators";
+import type { UserIdentity } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { requireAdultSession } from "./lib/childMode";
 import { assert, DomainError } from "./lib/errors";
 import { requireCanonicalOwnerMembership } from "./lib/familyMembership";
 
@@ -21,8 +23,17 @@ type FamilyCapabilityOptions = {
 };
 
 export async function requireAuthenticatedUser(ctx: QueryCtx | MutationCtx) {
+  return activeAdultFor(ctx, await requireAdultSession(ctx));
+}
+
+/** Identity alone carries no adult permissions during a handed-off session. */
+export async function requireAuthenticatedAdultIdentity(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   assert(identity, "authentication_required", "Adult authentication is required");
+  return activeAdultFor(ctx, identity);
+}
+
+async function activeAdultFor(ctx: QueryCtx | MutationCtx, identity: UserIdentity) {
   const user = await ctx.db
     .query("users")
     .withIndex("by_auth_subject", (q) => q.eq("authSubject", identity.subject))
@@ -44,6 +55,7 @@ export async function requireFamilyCapability(
   capability: FamilyCapability,
   options: FamilyCapabilityOptions = {},
 ) {
+  // An explicit actor is a server-resolved participant evaluated by a scoped or internal caller.
   const user = options.authenticatedUser ?? (await requireAuthenticatedUser(ctx));
   const family = await ctx.db.get(familyId);
   assert(family && family.status === "active", "family_missing", "Active family is missing");

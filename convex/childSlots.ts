@@ -3,7 +3,7 @@ import {
   PROVISIONAL_SLOT_VERSION,
   provisionalEligibilitySchema,
 } from "@storytime/validators";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -49,11 +49,11 @@ export const begin = mutation({
   returns: v.object({ expiresAt: v.number() }),
   handler: async (ctx, { familyId, jurisdiction, ageBand }) => {
     const ownerUserId = await requireSlotOwner(ctx, familyId);
-    assert(
-      process.env.APP_ENV === "development" || process.env.APP_ENV === "test",
-      "provisional_slot_environment_denied",
-      "Provisional slot creation is unavailable in this environment",
-    );
+    // Hosted Convex clients redact ordinary thrown errors, so this consent-gate denial crosses the
+    // public boundary as safe data. Authorization stays first and nothing is read or written.
+    if (process.env.APP_ENV !== "development" && process.env.APP_ENV !== "test") {
+      throw new ConvexError({ code: "provisional_slot_environment_denied" });
+    }
     const eligibility = provisionalEligibilitySchema.safeParse({ jurisdiction, ageBand });
     assert(
       eligibility.success,

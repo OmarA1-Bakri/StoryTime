@@ -1,0 +1,12 @@
+appId: ${MAESTRO_APP_ID}
+name: Prepared adult reaches the family Memory Vault from the dashboard
+---
+- runFlow: ../helpers/prepared-adult.yaml
+- scrollUntilVisible:
+    element: "Memory Vault"
+    direction: DOWN
+- tapOn: "Memory Vault"
+- assertVisible: "Memory Vault"
+- extendedWaitUntil:
+    visible: "Saved chapters will appear here after your family’s calls."
+    timeout: 25000

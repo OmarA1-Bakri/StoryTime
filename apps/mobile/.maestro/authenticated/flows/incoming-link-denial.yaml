@@ -1,0 +1,20 @@
+appId: ${MAESTRO_APP_ID}
+name: Prepared adult is denied malformed and cross-family incoming call links
+---
+- runFlow: ../helpers/prepared-adult.yaml
+- openLink: "storytime://call/incoming?callId=invalid%21key"
+- extendedWaitUntil:
+    visible: "This link does not point to a family call."
+    timeout: 15000
+- assertNotVisible: "Incoming family call.*"
+- assertNotVisible: "Accept call"
+- assertNotVisible: "Decline call"
+- tapOn: "Back to adult dashboard"
+- assertVisible: "Your protected family space"
+- openLink: "storytime://call/incoming?callId=${MAESTRO_CROSS_FAMILY_CALL_ID}"
+- extendedWaitUntil:
+    visible: "This call is not available for this adult account."
+    timeout: 15000
+- assertNotVisible: "Incoming family call.*"
+- assertNotVisible: "Accept call"
+- assertNotVisible: "Decline call"

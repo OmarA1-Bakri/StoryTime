@@ -5,5 +5,3 @@ declare namespace NodeJS {
     EXPO_PUBLIC_CONVEX_URL?: string;
   }
 }
-
-declare const process: { env: NodeJS.ProcessEnv };

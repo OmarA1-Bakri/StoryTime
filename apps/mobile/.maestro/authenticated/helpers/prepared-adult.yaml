@@ -1,0 +1,18 @@
+appId: ${MAESTRO_APP_ID}
+---
+- openLink: "storytime://onboarding"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Your review of these versions is saved."
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Continue to dashboard"
+    direction: DOWN
+- tapOn: "Continue to dashboard"
+- extendedWaitUntil:
+    visible: "Your protected family space"
+    timeout: 10000

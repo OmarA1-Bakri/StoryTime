@@ -1,0 +1,12 @@
+appId: ${MAESTRO_APP_ID}
+name: Prepared adult reaches Family calls from the dashboard
+---
+- runFlow: ../helpers/prepared-adult.yaml
+- scrollUntilVisible:
+    element: "Family calls"
+    direction: DOWN
+- tapOn: "Family calls"
+- assertVisible: "A private call for your family"
+- extendedWaitUntil:
+    visible: "No family call is active on this phone."
+    timeout: 15000

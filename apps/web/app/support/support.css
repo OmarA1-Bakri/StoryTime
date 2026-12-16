@@ -1,0 +1,28 @@
+.support-page .support-topics ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: none;
+  margin-block-start: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.support-page .support-topics a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--notice-line);
+  border-radius: 0.75rem;
+  background: var(--notice-white);
+}
+
+.support-page h2[tabindex] {
+  scroll-margin-block-start: 1.25rem;
+}
+
+.support-page h2[tabindex]:focus-visible {
+  outline: 3px solid var(--notice-ink);
+  outline-offset: 3px;
+}

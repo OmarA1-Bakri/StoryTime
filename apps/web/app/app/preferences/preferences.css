@@ -1,0 +1,197 @@
+.preferences-page {
+  min-height: 100dvh;
+  padding: clamp(1rem, 4vw, 3rem) max(1rem, calc((100vw - 64rem) / 2)) 4rem;
+  background: #f5efe6;
+  color: #30231e;
+  overflow-wrap: anywhere;
+}
+
+.preferences-hero {
+  padding: clamp(1.25rem, 5vw, 3rem);
+  border-radius: 1.5rem;
+  background: #261c33 url("/storytime/moon-garden.svg") right 5% center / auto 155% no-repeat;
+  background-image:
+    linear-gradient(90deg, #261c33 32%, #261c33d9 59%, #261c3366 100%),
+    url("/storytime/moon-garden.svg");
+  background-size:
+    cover,
+    auto 155%;
+  color: #fff8ee;
+}
+
+.preferences-hero a {
+  color: inherit;
+}
+
+.preferences-hero h1 {
+  margin: 1rem 0 0.35rem;
+  font:
+    500 clamp(2.4rem, 6vw, 4.5rem) / 1 var(--font-display, Georgia),
+    Georgia,
+    serif;
+}
+
+.preferences-hero p {
+  max-width: 34ch;
+  margin: 0;
+}
+
+.preferences-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.preferences-card {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid #ddd0be;
+  border-radius: 1.2rem;
+  background: #fffaf3;
+}
+
+.preferences-card h2 {
+  margin: 0 0 0.9rem;
+  font:
+    600 1.55rem / 1.2 var(--font-display, Georgia),
+    Georgia,
+    serif;
+}
+
+.preferences-card h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+.preferences-card p {
+  margin: 0.4rem 0 0.7rem;
+  line-height: 1.5;
+}
+
+.preferences-card a {
+  color: #593449;
+  text-underline-offset: 0.2em;
+}
+
+.preferences-wide,
+.preferences-card:has(#preferences-profile:not([hidden])) {
+  grid-column: 1 / -1;
+}
+
+#preferences-profile:not([hidden]) {
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+
+.preferences-card button:not(#preferences-profile button),
+.preferences-card select {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid #8e6378;
+  border-radius: 0.6rem;
+  background: #f6e9ef;
+  color: #442939;
+  font: inherit;
+  font-weight: 650;
+  white-space: normal;
+}
+
+.preferences-card button:is(:disabled, [aria-disabled="true"]):not(#preferences-profile button) {
+  opacity: 0.65;
+}
+
+.preferences-card button.preferences-removal-confirm:not(#preferences-profile button) {
+  background: #6b3048;
+  border-color: #6b3048;
+  color: #fffaf3;
+}
+
+.preferences-page :focus-visible {
+  outline: 3px solid #a54e68;
+  outline-offset: 3px;
+}
+
+.preferences-hero :focus-visible {
+  outline-color: #f9bdab;
+}
+
+.preferences-session {
+  margin-top: 1rem;
+}
+
+.preferences-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.preferences-devices {
+  margin: 0 0 0.85rem;
+  padding: 0;
+  list-style: none;
+}
+
+.preferences-devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid #e4d6c6;
+}
+
+.preferences-devices li p {
+  margin: 0.25rem 0 0;
+}
+
+.preferences-card nav ul {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.preferences-confirm {
+  min-inline-size: 0;
+  padding: 0.8rem;
+  border: 1px solid #ac8290;
+  border-radius: 0.75rem;
+}
+
+.preferences-confirm legend {
+  font-weight: 700;
+}
+
+.preferences-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.preferences-toggle input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #583449;
+}
+
+.preferences-family {
+  display: grid;
+  gap: 0.35rem;
+}
+
+@media (max-width: 44rem) {
+  .preferences-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preferences-hero {
+    background-image:
+      linear-gradient(90deg, #261c33 34%, #261c33de 100%), url("/storytime/moon-garden.svg");
+  }
+}

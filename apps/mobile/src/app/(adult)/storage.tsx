@@ -1,12 +1,21 @@
-import { Screen } from "../../components/ui/Screen";
-import { Text } from "../../components/ui/Text";
+import { Link } from "expo-router";
+import { Button } from "../../components/ui/Button";
+import { VaultCollections } from "../../components/vault/VaultCollections";
+import { VaultRoute } from "../../components/vault/VaultRoute";
 
 export default function Storage() {
   return (
-    <Screen>
-      <Text variant="label">Storage</Text>
-      <Text variant="title">320 MB used</Text>
-      <Text>Free beta storage is limited. Remove saved chapters or upgrade later.</Text>
-    </Screen>
+    <VaultRoute
+      title="Family storage"
+      navigation={
+        <Link href="/(adult)/memory-vault" replace asChild>
+          <Button tone="secondary">Back to Memory Vault</Button>
+        </Link>
+      }
+    >
+      {({ client, refresh }) => (
+        <VaultCollections client={client} refresh={refresh} screen="storage" />
+      )}
+    </VaultRoute>
   );
 }

@@ -90,6 +90,23 @@ describe("family tenant configuration and migration", () => {
     );
   });
 
+  it("recognizes ownership quarantine as an inactive tenant state", () => {
+    expect(
+      familyTenantMetadataSchema.parse({
+        status: "ownership_pending",
+        regionKey: "local",
+        configVersion: 1,
+        schemaVersion: 1,
+      }),
+    ).toMatchObject({ status: "ownership_pending" });
+    expect(
+      planLegacyFamilyMigration({
+        ownerStatus: "active",
+        candidateFamilies: [{ id: "family_pending", status: "ownership_pending" }],
+      }),
+    ).toEqual({ action: "conflict", reason: "family_inactive" });
+  });
+
   it("never downgrades an unknown or future tenant migration version", () => {
     expect(decideFamilyMigrationVersion(undefined)).toBe("write");
     expect(decideFamilyMigrationVersion(1)).toBe("already_current");

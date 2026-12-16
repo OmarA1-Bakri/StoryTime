@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { auth } from "@clerk/nextjs/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/livekit/token/route";
+import {
+  consumeTokenRateLimit,
+  resetTokenRateLimitForTests,
+  tokenRateLimitKey,
+  tokenSubjectWindowLimit,
+} from "../app/api/livekit/token/rate-limit";
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn() }));
 
@@ -11,9 +17,19 @@ const originalLiveKitEnv = {
   LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
   LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
   LIVEKIT_URL: process.env.LIVEKIT_URL,
+  LIVEKIT_LOBBY_INGRESS_SECRET: process.env.LIVEKIT_LOBBY_INGRESS_SECRET,
+  NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL,
+  CONVEX_SITE_URL: process.env.CONVEX_SITE_URL,
+  APP_ENV: process.env.APP_ENV,
 };
 const validSessionId = "chapter_123-abc";
 const validBody = { sessionId: validSessionId };
+const ingressSecret = "synthetic-ingress-secret-material-32+";
+const lobbyBody = {
+  callId: "callSessions-call",
+  expectedCallVersion: 4,
+  expectedAuthorityRevision: 2,
+};
 
 function request(body: unknown) {
   return new Request("http://localhost/api/livekit/token", {
@@ -35,10 +51,59 @@ function authenticate(userId: string | null = "adult-456") {
   mockAuth.mockResolvedValue({ userId } as Awaited<ReturnType<typeof auth>>);
 }
 
+type SyntheticSessionOptions = {
+  userId?: string | null;
+  sessionId?: string | null;
+  token?: string | null;
+  audience?: unknown;
+};
+
+function authenticateSession(options: SyntheticSessionOptions = {}) {
+  const userId = options.userId === undefined ? "adult-456" : options.userId;
+  const sessionId = options.sessionId === undefined ? "sess_Synthetic" : options.sessionId;
+  const getToken = vi.fn(async () =>
+    options.token === undefined ? "synthetic-convex-session-token" : options.token,
+  );
+  mockAuth.mockResolvedValue({
+    userId,
+    sessionId,
+    sessionClaims: { aud: options.audience === undefined ? "convex" : options.audience },
+    getToken,
+  } as unknown as Awaited<ReturnType<typeof auth>>);
+  return getToken;
+}
+
+function lobbyRequest(
+  body: unknown = lobbyBody,
+  headers: Record<string, string | undefined> = {},
+): Request {
+  const merged: Record<string, string> = {
+    "content-type": "application/json",
+    origin: "http://localhost",
+  };
+  for (const [key, value] of Object.entries(headers)) {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  }
+  return new Request("http://localhost/api/livekit/token", {
+    method: "POST",
+    headers: merged,
+    body: JSON.stringify(body),
+  });
+}
+
 function configureLiveKit() {
   process.env.LIVEKIT_API_KEY = "lk_synthetic_key";
   process.env.LIVEKIT_API_SECRET = "lk_synthetic_secret";
   process.env.LIVEKIT_URL = "wss://synthetic.livekit.cloud";
+}
+
+function configureAdultLobby() {
+  configureLiveKit();
+  process.env.LIVEKIT_LOBBY_INGRESS_SECRET = ingressSecret;
+  process.env.NEXT_PUBLIC_CONVEX_URL = "https://fixture.convex.cloud";
+  process.env.CONVEX_SITE_URL = "https://fixture.convex.site";
+  process.env.APP_ENV = "test";
 }
 
 function clearLiveKit() {
@@ -63,6 +128,8 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+  resetTokenRateLimitForTests();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -179,5 +246,178 @@ describe("LiveKit token route", () => {
     expect(source).not.toMatch(/livekit-server-sdk|AccessToken|addGrant|toJwt/);
     expect(source).not.toMatch(/LIVEKIT_(API_KEY|API_SECRET|URL)/);
     expect(source).not.toMatch(/displayName|participantType/);
+    expect(source).not.toMatch(/RoomServiceClient|CONVEX_SITE_URL|roomSid/);
+  });
+});
+
+describe("adult lobby request validation", () => {
+  it("rejects a call-bound request without a verified Clerk session", async () => {
+    configureAdultLobby();
+    const getToken = authenticateSession({ sessionId: null });
+    await expectDenied(await POST(lobbyRequest()), 401, "unauthorized");
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it.each(["sess_", "session-without-prefix", "sess_bad!chars", ""])(
+    "rejects malformed session binding %s",
+    async (sessionId) => {
+      configureAdultLobby();
+      const getToken = authenticateSession({ sessionId });
+      await expectDenied(await POST(lobbyRequest()), 401, "unauthorized");
+      expect(getToken).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["missing", undefined],
+    ["text", "text/plain"],
+    ["form", "application/x-www-form-urlencoded"],
+    ["json with foreign charset", "application/json; charset=iso-8859-1"],
+  ])("rejects %s content types", async (_label, contentType) => {
+    configureAdultLobby();
+    authenticateSession();
+    await expectDenied(
+      await POST(lobbyRequest(lobbyBody, { "content-type": contentType })),
+      415,
+      "unsupported_media_type",
+    );
+  });
+
+  it("rejects bodies over the bounded limit before reading provider state", async () => {
+    configureAdultLobby();
+    authenticateSession();
+    const response = await POST(lobbyRequest({ ...lobbyBody, padding: "x".repeat(2048) }));
+    await expectDenied(response, 413, "payload_too_large");
+  });
+
+  it.each([
+    ["absent", {}],
+    ["foreign", { origin: "https://attacker.example" }],
+    ["cross-site fetch metadata", { "sec-fetch-site": "cross-site" }],
+    ["same-site", { "sec-fetch-site": "same-site" }],
+    ["opaque origin", { origin: "null" }],
+  ])("rejects an %s origin", async (_label, headers) => {
+    configureAdultLobby();
+    authenticateSession();
+    const response = await POST(
+      lobbyRequest(lobbyBody, { origin: undefined, ...headers } as Record<string, string>),
+    );
+    await expectDenied(response, 403, "origin_rejected");
+  });
+
+  it("rejects mixed browser cookie and bearer credentials before reading the session", async () => {
+    configureAdultLobby();
+    const getToken = authenticateSession();
+    await expectDenied(
+      await POST(
+        lobbyRequest(lobbyBody, {
+          authorization: "Bearer synthetic.native.session.token",
+          cookie: "__session=synthetic-browser-cookie",
+        }),
+      ),
+      401,
+      "unauthorized",
+    );
+    expect(mockAuth).not.toHaveBeenCalled();
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["room SID", { roomSid: "RM_client_selected" }],
+    ["identity", { identity: "remote-attacker" }],
+    ["role", { role: "nearby" }],
+    ["room", { room: "st-lobby-test-call-1" }],
+    ["provider token", { token: "forged" }],
+    ["legacy session mixed in", { sessionId: validSessionId }],
+    ["client call version override", { expectedCallVersion: "4" }],
+    ["non-integer revision", { expectedAuthorityRevision: 2.5 }],
+  ])("rejects client-selected %s", async (_label, extra) => {
+    configureAdultLobby();
+    authenticateSession();
+    await expectDenied(
+      await POST(lobbyRequest({ ...lobbyBody, ...extra })),
+      400,
+      "invalid_request",
+    );
+  });
+
+  it.each(["production", "preview", undefined])(
+    "fails closed with APP_ENV=%s without contacting Convex or LiveKit",
+    async (environment) => {
+      configureAdultLobby();
+      process.env.APP_ENV = environment;
+      const getToken = authenticateSession();
+      await expectDenied(await POST(lobbyRequest()), 404, "not_found");
+      expect(getToken).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["provider key", "LIVEKIT_API_KEY"],
+    ["provider secret", "LIVEKIT_API_SECRET"],
+    ["provider url", "LIVEKIT_URL"],
+    ["convex url", "NEXT_PUBLIC_CONVEX_URL"],
+    ["convex site", "CONVEX_SITE_URL"],
+    ["ingress secret", "LIVEKIT_LOBBY_INGRESS_SECRET"],
+  ])("denies issuance when %s is unavailable", async (_label, key) => {
+    configureAdultLobby();
+    delete process.env[key];
+    authenticateSession();
+    await expectDenied(await POST(lobbyRequest()), 503, "media_authorization_unavailable");
+  });
+
+  it("keeps the legacy session denial in every environment", async () => {
+    for (const environment of ["test", "production", undefined]) {
+      configureAdultLobby();
+      process.env.APP_ENV = environment;
+      authenticate();
+      await expectDenied(await POST(request(validBody)), 503, "media_authorization_unavailable");
+    }
+  });
+
+  it("rate limits repeat issuance per verified session", async () => {
+    configureAdultLobby();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = Date.UTC(2026, 0, 1, 12);
+    vi.setSystemTime(now);
+    authenticateSession();
+    for (let index = 0; index < tokenSubjectWindowLimit; index += 1) {
+      expect(
+        consumeTokenRateLimit(
+          tokenRateLimitKey("subject", "adult-456\u0000sess_Synthetic"),
+          tokenSubjectWindowLimit,
+          now,
+        ),
+      ).toEqual({ allowed: true });
+    }
+    const response = await POST(lobbyRequest());
+    expect(response.status).toBe(429);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(await response.json()).toEqual({ error: "rate_limited" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("redacts stable denial bodies", async () => {
+    configureAdultLobby();
+    authenticateSession();
+    for (const [body, status, error] of [
+      [lobbyBody, 403, "origin_rejected"],
+      [{ ...lobbyBody, roomSid: "RM_private" }, 400, "invalid_request"],
+    ] as const) {
+      const response = await POST(
+        new Request("http://localhost/api/livekit/token", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(response.status).toBe(status);
+      const text = await response.text();
+      expect(JSON.parse(text)).toEqual({ error });
+      for (const marker of [ingressSecret, "lk_synthetic_secret", "RM_private", lobbyBody.callId]) {
+        expect(text).not.toContain(marker);
+      }
+    }
   });
 });

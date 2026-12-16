@@ -1,25 +1,35 @@
 appId: ${MAESTRO_APP_ID}
-name: Child and adult protected routes reject an unauthenticated direct entry
+name: Signed-out story room and adult dashboard links return to adult sign-in
 ---
 - launchApp:
     clearState: true
     stopApp: true
-- openLink: "storytime://call/handoff/maestro-synthetic"
+- assertVisible: "StoryTime"
+- openLink: "storytime://story/room/maestro-synthetic"
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
-- assertVisible: "Adult sign in"
-- assertNotVisible: "Child-safe mode"
-- assertNotVisible: "Hand the phone to Rania"
+- extendedWaitUntil:
+    visible:
+      id: "adult-sign-in-google"
+    timeout: 30000
+- assertNotVisible: "Shared adventure session"
+- assertNotVisible: "Join live room"
+- launchApp:
+    clearState: true
+    stopApp: true
+- assertVisible: "StoryTime"
 - openLink: "storytime://dashboard"
 - runFlow:
     when:
       visible: "Open"
     commands:
       - tapOn: "Open"
-- assertVisible: "Adult sign in"
-- assertVisible: "Create a protected family space."
+- extendedWaitUntil:
+    visible:
+      id: "adult-sign-in-google"
+    timeout: 30000
 - assertNotVisible: "Adult dashboard"
 - assertNotVisible: "Your protected family space"

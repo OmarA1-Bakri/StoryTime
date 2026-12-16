@@ -2,12 +2,19 @@ import { FAMILY_TENANT_MIGRATION_VERSION, resolveFamilyTenantConfig } from "@sto
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   requireAuthenticatedUser,
   requireFamilyCapability,
   canListOwnedProfileFamily,
 } from "./guards";
+import {
+  activationArgs,
+  activationStatusArgs,
+  activateFirstProfile,
+  readActivationStatus,
+} from "./lib/profileActivation";
+import { DomainError } from "./lib/errors";
 import { now } from "./lib/time";
 
 const profileArgs = {
@@ -60,6 +67,35 @@ export const createProfile = mutation({
 export const createMine = mutation({
   args: profileArgs,
   handler: createSyntheticProfile,
+});
+
+const activationResult = v.object({ profileId: v.id("profiles") });
+const activationRecoveryCodes = new Set([
+  "recent_authentication_required",
+  "consent_grant_stale",
+  "provisional_slot_unavailable",
+]);
+
+/** Consent-first activation of the first named child profile from verified slot evidence. */
+export const activateFirst = mutation({
+  args: { ...activationArgs, recentAuthProof: v.optional(v.string()) },
+  returns: activationResult,
+  handler: async (ctx, args) => {
+    try {
+      return await activateFirstProfile(ctx, args, now());
+    } catch (error) {
+      if (error instanceof DomainError && activationRecoveryCodes.has(error.code)) {
+        throw new ConvexError({ code: error.code });
+      }
+      throw error;
+    }
+  },
+});
+
+export const activationStatus = query({
+  args: activationStatusArgs,
+  returns: v.union(activationResult, v.null()),
+  handler: readActivationStatus,
 });
 
 async function listOwnedProfiles(ctx: QueryCtx) {

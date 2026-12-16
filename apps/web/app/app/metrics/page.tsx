@@ -1,47 +1,29 @@
-const metrics = [
-  {
-    label: "Chapter completion",
-    value: "Ready",
-    detail: "Demo chapter completes with two turns and a ready replay.",
-  },
-  {
-    label: "Replay readiness",
-    value: "Ready",
-    detail: "Replay pipeline returns a final output key when tracks and timeline events exist.",
-  },
-  {
-    label: "Trust controls",
-    value: "Ready",
-    detail:
-      "Review checks, deletion request surfaces, and readiness gates are exposed in demo mode.",
-  },
-  {
-    label: "Economics",
-    value: "$0.42",
-    detail: "Demo chapter cost model includes transcription, story, image, and storage inputs.",
-  },
-];
+import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
+import { MetricsDashboard } from "./dashboard";
+import "./metrics.css";
 
-export default function MetricsPage() {
+export const metadata = {
+  title: "Chapter activity | StoryTime",
+  referrer: "no-referrer" as const,
+};
+
+export default async function MetricsPage() {
+  const session = await auth();
+  if (!session.userId || !session.sessionId) return session.redirectToSignIn();
+
   return (
-    <main className="app-shell">
-      <section className="app-panel">
-        <p className="eyebrow">MVP metrics</p>
-        <h1>Success dashboard</h1>
-        <p className="lead">
-          Track the core signals that prove a completed private chapter is safe, replayable, and
-          measurable.
-        </p>
-        <div className="feature-grid">
-          {metrics.map((metric) => (
-            <article className="feature-card" key={metric.label}>
-              <span>{metric.value}</span>
-              <h2>{metric.label}</h2>
-              <p>{metric.detail}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+    <main className="metrics-page" aria-labelledby="metrics-title">
+      <div className="metrics-shell">
+        <header className="metrics-hero">
+          <Link href="/app" prefetch={false}>
+            <span aria-hidden="true">← </span>Adult workspace
+          </Link>
+          <h1 id="metrics-title">Chapter activity</h1>
+          <p>Review measured turn processing for chapters in your family space.</p>
+        </header>
+        <MetricsDashboard key={session.sessionId} sessionId={session.sessionId} />
+      </div>
     </main>
   );
 }

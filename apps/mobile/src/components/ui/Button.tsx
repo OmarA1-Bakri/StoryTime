@@ -1,26 +1,66 @@
-import type { ReactNode } from "react";
+import { useContext, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
+import { PaletteContext } from "./theme";
+
+type ButtonProps = Omit<ComponentProps<typeof Pressable>, "children" | "style"> & {
+  children: ReactNode;
+  tone?: "primary" | "secondary" | "danger";
+  loading?: boolean;
+  loadingLabel?: string;
+};
 
 export function Button({
   children,
-  onPress,
   tone = "primary",
   disabled = false,
-}: {
-  children: ReactNode;
-  onPress?: () => void;
-  tone?: "primary" | "secondary" | "danger";
-  disabled?: boolean;
-}) {
+  loading = false,
+  loadingLabel = "Loading…",
+  accessibilityRole = "button",
+  accessibilityLabel,
+  accessibilityState,
+  onFocus,
+  onBlur,
+  ...props
+}: ButtonProps) {
+  const palette = useContext(PaletteContext);
+  const [focused, setFocused] = useState(false);
+  const inactive = disabled || loading;
+  const tones = {
+    primary: { background: palette.accent, border: palette.accent, text: palette.onAccent },
+    secondary: { background: palette.surface, border: palette.border, text: palette.text },
+    danger: { background: palette.dangerSurface, border: palette.danger, text: palette.danger },
+  };
+  const colors = tones[tone];
+
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.button, styles[tone], disabled && styles.disabled]}
+      {...props}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={loading ? loadingLabel : accessibilityLabel}
+      accessibilityState={{ ...accessibilityState, disabled: inactive, busy: loading }}
+      disabled={inactive}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          backgroundColor: inactive ? palette.disabledSurface : colors.background,
+          borderColor: inactive ? palette.disabled : colors.border,
+        },
+        pressed && !inactive && tone === "primary" && { backgroundColor: palette.accentPressed },
+        pressed && !inactive && tone !== "primary" && { borderColor: colors.text },
+        focused && !inactive && { borderColor: palette.focus },
+      ]}
     >
-      <Text style={styles.text}>{children}</Text>
+      <Text style={[styles.text, { color: inactive ? palette.disabled : colors.text }]}>
+        {loading ? loadingLabel : children}
+      </Text>
     </Pressable>
   );
 }
@@ -28,19 +68,12 @@ export function Button({
 const styles = StyleSheet.create({
   button: {
     minHeight: 52,
-    borderRadius: 999,
+    borderWidth: 2,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 18,
-    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  primary: { backgroundColor: "#f4c979" },
-  secondary: {
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  danger: { backgroundColor: "#fca5a5" },
-  text: { color: "#170f20", fontWeight: "900" },
-  disabled: { opacity: 0.45 },
+  text: { fontSize: 16, lineHeight: 22, fontWeight: "800", textAlign: "center" },
 });

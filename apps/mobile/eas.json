@@ -1,0 +1,71 @@
+{
+  "cli": {
+    "version": "28.3.1",
+    "requireCommit": true,
+    "appVersionSource": "local"
+  },
+  "build": {
+    "internal": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "preview",
+      "credentialsSource": "remote",
+      "node": "22.23.1",
+      "corepack": true,
+      "pnpm": "9.15.9",
+      "ios": {
+        "image": "macos-sequoia-15.5-xcode-16.4"
+      },
+      "android": {
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
+        "buildType": "apk"
+      }
+    },
+    "simulator": {
+      "extends": "internal",
+      "environment": "development",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "internal-beta-android": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "environment": "preview",
+      "credentialsSource": "remote",
+      "autoIncrement": false,
+      "node": "22.23.1",
+      "corepack": true,
+      "pnpm": "9.15.9",
+      "env": {
+        "EXPO_NO_DOTENV": "1"
+      },
+      "android": {
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "developmentClient": false,
+      "distribution": "store",
+      "environment": "production",
+      "credentialsSource": "remote",
+      "autoIncrement": false,
+      "node": "22.23.1",
+      "corepack": true,
+      "pnpm": "9.15.9",
+      "env": {
+        "EXPO_NO_DOTENV": "1"
+      },
+      "ios": {
+        "image": "macos-tahoe-26.5-xcode-26.6",
+        "simulator": false,
+        "buildConfiguration": "Release"
+      },
+      "android": {
+        "image": "ubuntu-22.04-jdk-17-ndk-r26b",
+        "buildType": "app-bundle"
+      }
+    }
+  }
+}

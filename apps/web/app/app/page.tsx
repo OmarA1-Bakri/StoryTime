@@ -1,32 +1,45 @@
 import { UserButton } from "@clerk/nextjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import Link from "next/link";
+import "./family/family.css";
 import "./shell.css";
 
 const workspaceLinks = [
   {
-    href: "/app/library",
+    href: "/app/calls",
     index: "01",
+    title: "Foreground calls",
+    copy: "Register this browser, choose a child profile and invite another adult.",
+  },
+  {
+    href: "/app/library",
+    index: "02",
     title: "Story library",
     copy: "Review saved chapters and private replays.",
   },
   {
     href: "/app/pipeline",
-    index: "02",
+    index: "03",
     title: "Pipeline status",
     copy: "Check story, replay, review, and quota readiness.",
   },
   {
     href: "/app/metrics",
-    index: "03",
-    title: "MVP metrics",
-    copy: "Read completion, replay, trust, and economics signals.",
+    index: "04",
+    title: "Chapter activity",
+    copy: "Review measured processing activity for your family’s chapters.",
   },
   {
     href: "/app/preferences",
-    index: "04",
+    index: "05",
     title: "Preferences",
     copy: "Manage family limits, controls, and beta settings.",
+  },
+  {
+    href: "/demo",
+    index: "06",
+    title: "Illustrated demo",
+    copy: "Explore the sample story adventure without a live call.",
   },
 ];
 
@@ -60,18 +73,22 @@ export default async function AppDashboard() {
           </p>
         </section>
 
+        <Link className="dashboard-family-setup" href="/app/family" prefetch={false}>
+          Set up your family <span aria-hidden="true">→</span>
+        </Link>
+
         <section className="dashboardGrid" aria-label="StoryTime workspace">
-          <Link className="startCall" href="/demo">
+          <Link className="startCall" href="/app/calls" prefetch={false}>
             <div className="callStatus">
               <span aria-hidden="true" />
-              Protected lobby ready
+              Foreground calls
             </div>
             <div className="startCallCopy">
               <p>New adventure call</p>
               <h2>Bring someone far away into tonight&apos;s story.</h2>
             </div>
             <span className="startCallAction">
-              Open demo call <i aria-hidden="true">→</i>
+              Open call inbox <i aria-hidden="true">→</i>
             </span>
             <div className="callIllustration" aria-hidden="true">
               <i />

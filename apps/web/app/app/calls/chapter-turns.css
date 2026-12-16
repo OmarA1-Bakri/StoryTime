@@ -1,0 +1,323 @@
+.calls-turns {
+  min-inline-size: 0;
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  padding: clamp(0.85rem, 2.5vw, 1.6rem);
+  border: 1px solid #d9cbb7;
+  border-radius: 1.4rem;
+  background: #fffaf0;
+  color: #2b2e28;
+}
+
+.calls-turns-header h4 {
+  margin: 0;
+  font:
+    600 clamp(1.7rem, 1.3rem + 1.7vw, 2.7rem) / 1.12 var(--font-display),
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+
+.calls-lobby .calls-turns p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.calls-lobby .calls-turns .calls-turns-header p {
+  color: #694737;
+  font-size: 0.9rem;
+  margin-block-start: 0.2rem;
+}
+
+.calls-turn-picture {
+  min-inline-size: 0;
+  inline-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #d9cbb7;
+  border-radius: 1rem;
+  background: #fffdf7;
+}
+
+.calls-turn-art {
+  position: relative;
+  overflow: hidden;
+  block-size: clamp(9rem, 30vw, 20rem);
+  isolation: isolate;
+  background: #eee4d6;
+}
+
+.calls-turn-private-art {
+  inline-size: 100%;
+  block-size: clamp(9rem, 30vw, 20rem);
+  object-fit: contain;
+  background: #eee4d6;
+}
+
+.calls-turn-private-art:not([hidden]) {
+  display: block;
+}
+
+.calls-turn-art::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(112deg, #3625240a 0 1px, transparent 1px 5px);
+  mix-blend-mode: multiply;
+  content: "";
+}
+
+.calls-turn-art > span {
+  position: absolute;
+  pointer-events: none;
+}
+
+.calls-turn-art[data-art="waiting"] {
+  background:
+    radial-gradient(ellipse at 50% 100%, #db9e8852, transparent 65%),
+    repeating-radial-gradient(
+      ellipse at 50% 90%,
+      transparent 0 12px,
+      #fffbef 13px 14px,
+      transparent 15px 34px
+    ),
+    #f4e8d4;
+}
+
+.calls-turn-art[data-art="garden"] {
+  background: linear-gradient(170deg, #ac87bd, #f5bea1 62%, #ffe2a4);
+}
+
+[data-art="garden"] .calls-turn-orb {
+  inset: 12% auto auto 63%;
+  inline-size: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffde97;
+  box-shadow: 0 0 2.6rem #ffdbab;
+}
+
+[data-art="garden"] .calls-turn-landscape {
+  inset: 35% -10% -12%;
+  background:
+    radial-gradient(ellipse at 46% 124%, #c88763 0 24%, transparent 24.5%),
+    radial-gradient(ellipse at 40% 132%, #f4ca98 0 40%, transparent 40.4%),
+    radial-gradient(ellipse at 2% 92%, #37624e 0 58%, transparent 58.5%),
+    radial-gradient(ellipse at 96% 88%, #547963 0 52%, transparent 52.5%),
+    radial-gradient(ellipse at 48% 92%, #859b6f 0 55%, transparent 55.5%);
+}
+
+[data-art="garden"] .calls-turn-details {
+  inset: 20% 0 0;
+  background:
+    radial-gradient(ellipse at 15% 68%, #ffda90 0 0.27rem, transparent 0.4rem),
+    radial-gradient(ellipse at 22% 83%, #ffc2b6 0 0.4rem, transparent 0.53rem),
+    radial-gradient(ellipse at 8% 86%, #feefbf 0 0.26rem, transparent 0.4rem),
+    radial-gradient(ellipse at 34% 76%, #ffcc9c 0 0.2rem, transparent 0.35rem),
+    radial-gradient(ellipse at 78% 73%, #ffc8bf 0 0.35rem, transparent 0.47rem),
+    radial-gradient(ellipse at 84% 85%, #ffdc90 0 0.36rem, transparent 0.49rem),
+    radial-gradient(ellipse at 93% 74%, #fff0b1 0 0.31rem, transparent 0.43rem),
+    radial-gradient(ellipse at 50% 10%, #fff1c988 0 0.2rem, transparent 0.7rem),
+    radial-gradient(ellipse at 25% 22%, #fff1c999 0 0.1rem, transparent 0.55rem);
+}
+
+.calls-turn-art[data-art="ocean"] {
+  background: linear-gradient(165deg, #233c68, #665991 48%, #f4a696 52%, #2c7681 56%, #174558);
+}
+
+[data-art="ocean"] .calls-turn-orb {
+  inset: 10% auto auto 25%;
+  inline-size: 14%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe7bc;
+  box-shadow: 0 0 2.5rem #ffbdac8c;
+}
+
+[data-art="ocean"] .calls-turn-landscape {
+  inset: 54% -10% -12%;
+  background:
+    radial-gradient(ellipse at 49% 135%, #174c64 0 65%, #80c5c5 66%, transparent 67%),
+    radial-gradient(ellipse at 83% 140%, #25737e 0 62%, #77bbc0 63%, transparent 64%),
+    radial-gradient(ellipse at 12% 122%, #2f8090 0 59%, #98d4cb 60%, transparent 61%);
+}
+
+[data-art="ocean"] .calls-turn-details {
+  inset: 47% 24% auto auto;
+  inline-size: 23%;
+  block-size: 24%;
+  transform: rotate(-10deg);
+  border-radius: 75% 53% 75% 60%;
+  background: radial-gradient(circle at 82% 41%, #d2c8bb 0 0.17rem, transparent 0.2rem), #142f50;
+  box-shadow: inset 0 -0.55rem #52758c;
+}
+
+[data-art="ocean"] .calls-turn-details::before,
+[data-art="ocean"] .calls-turn-details::after {
+  position: absolute;
+  inset: 15% auto auto -19%;
+  inline-size: 29%;
+  block-size: 34%;
+  transform: rotate(39deg);
+  border-radius: 15% 80% 20% 85%;
+  background: #142f50;
+  content: "";
+}
+
+[data-art="ocean"] .calls-turn-details::after {
+  inset: 36% auto auto -21%;
+  transform: rotate(-32deg);
+}
+
+.calls-turn-art[data-art="stars"] {
+  background: radial-gradient(ellipse at 40% 130%, #b474a0, #473568 48%, #22254c 82%);
+}
+
+[data-art="stars"] .calls-turn-orb {
+  inset: 13% auto auto 23%;
+  inline-size: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 70% 32%, #b66d9d77 0 9%, transparent 10%),
+    radial-gradient(circle at 21% 62%, #da939088 0 12%, transparent 13%),
+    radial-gradient(circle at 44% 81%, #c37fa033 0 7%, transparent 8%),
+    linear-gradient(132deg, #fff3bb, #de9d9e 76%);
+  box-shadow: 0 0 2.5rem #e0a0aa80;
+}
+
+[data-art="stars"] .calls-turn-landscape {
+  inset: 35% 22% auto 13%;
+  block-size: 25%;
+  transform: rotate(-18deg);
+  border: 0.12rem solid #ffe5b99c;
+  border-radius: 50%;
+}
+
+[data-art="stars"] .calls-turn-details {
+  inset: 0;
+  background:
+    radial-gradient(circle at 14% 24%, #fff3cc 0 0.15rem, transparent 0.21rem),
+    radial-gradient(circle at 53% 15%, #ffcfac 0 0.11rem, transparent 0.2rem),
+    radial-gradient(circle at 61% 24%, #fff5cc 0 0.2rem, transparent 0.3rem),
+    radial-gradient(circle at 73% 44%, #fff3c8 0 0.28rem, #ffc5ae80 0.42rem, transparent 1rem),
+    radial-gradient(circle at 81% 67%, #ffe2b3 0 0.14rem, transparent 0.23rem),
+    radial-gradient(circle at 93% 34%, #fff3cc 0 0.14rem, transparent 0.23rem),
+    radial-gradient(circle at 55% 83%, #ffe2b3 0 0.11rem, transparent 0.2rem),
+    radial-gradient(circle at 20% 74%, #fff3cc 0 0.15rem, transparent 0.23rem);
+}
+
+.calls-turn-picture figcaption {
+  display: grid;
+  gap: 0.35rem;
+  padding: clamp(0.85rem, 3vw, 1.45rem);
+  overflow-wrap: anywhere;
+  font:
+    500 clamp(1.1rem, 1rem + 0.6vw, 1.55rem) / 1.45 var(--font-display),
+    Georgia,
+    serif;
+}
+
+.calls-turn-picture figcaption strong {
+  font-size: 1.25em;
+}
+
+.calls-turn-picture figcaption small {
+  color: #694737;
+  font:
+    500 0.875rem / 1.45 system-ui,
+    sans-serif;
+}
+
+.calls-turn-deck {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 0.9rem;
+  border-radius: 0.85rem;
+  background: #eceee5;
+}
+
+.calls-turn-deck[data-phase="capturing"] {
+  background: #f9ead6;
+}
+
+.calls-lobby .calls-turns .calls-turn-status {
+  font-weight: 700;
+}
+
+.calls-turn-timer {
+  display: grid;
+  gap: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calls-turns progress {
+  inline-size: min(100%, 11rem);
+  accent-color: #704336;
+}
+
+.calls-turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.calls-lobby .calls-turns button {
+  min-block-size: 2.75rem;
+  font-size: 1rem;
+  white-space: normal;
+}
+
+.calls-turns button[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.calls-turns :focus-visible,
+.calls-turn-choices summary:focus-visible,
+.calls-turns [tabindex="-1"]:focus {
+  outline: 0.16rem solid #774535;
+  outline-offset: 0.2rem;
+}
+
+.calls-turn-choices {
+  padding: 0.8rem 0.35rem 0;
+}
+
+.calls-turn-choices summary {
+  width: fit-content;
+  padding-block: 0.4rem;
+  cursor: pointer;
+}
+
+.calls-turn-choices dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.calls-turn-choices dt {
+  font-weight: 700;
+}
+
+.calls-turn-choices dd {
+  margin: 0;
+}
+
+@media (max-width: 32rem) {
+  .calls-turn-actions {
+    display: grid;
+    inline-size: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calls-turns progress:not([value]) {
+    display: none;
+  }
+}

@@ -1,0 +1,26 @@
+# Run synthetic chapter capture, retention, and purge
+
+Run the worker with Node 22, pnpm 9.15.9, and the pinned FFmpeg and ffprobe executables. On Windows, point `FFMPEG_PATH` and `FFPROBE_PATH` to the executable files when the package manager installs command shims. Set `STORYTIME_WORKER_AUTOSTART=1` and set both `APP_ENV` and `NODE_ENV` to `development` or `test`. Use only disposable synthetic fixtures in a matching Convex sandbox.
+
+| Setting                               | Purpose                                                                                                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CONVEX_SITE_URL`                     | Origin for the sandbox HTTP actions                                                                                                                                                  |
+| `STORYTIME_REPLAY_ROOT`               | Absolute path to private local storage shared by the enabled worker lanes                                                                                                            |
+| `STORYTIME_CHAPTER_CAPTURE_IMPORT=1`  | Poll stopped capture candidates and import synthetic bytes                                                                                                                           |
+| `CHAPTER_CAPTURE_SOURCE_ROOT`         | Absolute path to the private synthetic fixture spool                                                                                                                                 |
+| `STORYTIME_CHAPTER_RETENTION=1`       | Claim and verify retained raw inputs                                                                                                                                                 |
+| `CHAPTER_RETENTION_WORKER_SECRET`     | Dedicated server-only bearer credential for capture and retention, shared with Convex                                                                                                |
+| `CHAPTER_RETENTION_SCRATCH_ROOT`      | Absolute path for temporary verification files                                                                                                                                       |
+| `STORYTIME_CHAPTER_PURGE=1`           | Poll admitted, quarantined chapter purge targets                                                                                                                                     |
+| `CHAPTER_PURGE_WORKER_SECRET`         | Separate server-only bearer credential for purge, shared with Convex                                                                                                                 |
+| `CHAPTER_CAPTURE_PRODUCER_STATE_ROOT` | Optional absolute path to the cooperating synthetic producer's durable finality and fence records. Pair it with `CHAPTER_CAPTURE_SOURCE_ROOT` to reconcile that source during purge. |
+
+Keep the spool, producer-state, private storage, and scratch directories outside public paths and source control. When using spool purge, create separate, non-overlapping spool and producer-state directories before starting the worker. Start the configured worker with `corepack pnpm --filter @storytime/worker dev`. Use the [composition worker settings](chapter-composition-worker.md) to enable composition in the same process. The worker rejects these local lanes in preview and production or when R2 is configured.
+
+The capture lane reads one bounded candidate page per poll, carries the server cursor to the next page, and cycles back after the last page. A stopped segment needs a matching independently supplied manifest and finalized fixture body. The importer reserves a durable write intent before installation. If installation succeeds while admission is unavailable, a later pass verifies the exact installed version against the manifest and retries admission.
+
+The retention lane handles one job at a time. It claims and renews the lease before work, then renews every 15 seconds during verification. Renewals move the server's soft deadline within the fixed attempt window. Authority and exact immutable binding are checked again before opening bytes and before committing evidence. An ambiguous commit response gets one retry of the same fence and receipt. An expired attempt is recovered by the scheduled server recheck.
+
+SIGINT and SIGTERM abort all enabled lanes, close outstanding private input streams, and wait for the lanes to finish. After an abrupt process exit, allow the scheduled server recheck to recover the lease. Use queue states and normalized worker events for diagnosis. Keep bearer credentials, private paths, identifiers, media, and response bodies out of operational logs and reports.
+
+Use the [capture importer runbook](chapter-capture-import.md) for spool format and the [Convex retention runbook](chapter-retention-convex.md) for held inputs and recovery. Local purge execution operates on admitted synthetic private objects and can reconcile the separate source spool when the trusted producer supplied durable finality. Unproven source or provider closure stays pending.

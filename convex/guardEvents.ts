@@ -1,20 +1,19 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
-import { now } from "./lib/time";
+import { DomainError } from "./lib/errors";
 
 const severity = v.union(v.literal("low"), v.literal("medium"), v.literal("high"));
 const action = v.union(v.literal("allowed"), v.literal("modified"), v.literal("blocked"));
 
-export const listForSession = query({
+// Reject stale internal calls before accessing stored safety evidence.
+export const listForSession = internalQuery({
   args: { sessionId: v.id("sessions") },
-  handler: async (ctx, args) =>
-    await ctx.db
-      .query("safetyEvents")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect(),
+  handler: async () => {
+    throw new DomainError("legacy_safety_disabled", "Legacy safety operations are disabled");
+  },
 });
 
-export const addGuardEvent = mutation({
+export const addGuardEvent = internalMutation({
   args: {
     sessionId: v.optional(v.id("sessions")),
     userId: v.optional(v.id("users")),
@@ -24,15 +23,7 @@ export const addGuardEvent = mutation({
     action,
     reason: v.string(),
   },
-  handler: async (ctx, args) =>
-    await ctx.db.insert("safetyEvents", {
-      sessionId: args.sessionId,
-      userId: args.userId,
-      profileId: args.profileId,
-      type: args.type,
-      severity: args.severity,
-      action: args.action,
-      reason: args.reason,
-      createdAt: now(),
-    }),
+  handler: async () => {
+    throw new DomainError("legacy_safety_disabled", "Legacy safety operations are disabled");
+  },
 });

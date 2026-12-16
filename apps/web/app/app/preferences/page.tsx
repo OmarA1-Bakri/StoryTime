@@ -1,27 +1,19 @@
-import "../shell.css";
+import { auth } from "@clerk/nextjs/server";
+import type { Metadata } from "next";
+import { privacyExportEnabled } from "../family/model";
+import { Preferences } from "./preferences";
+import "./preferences.css";
 
-export default function PreferencesPage() {
+export const metadata: Metadata = { title: "Preferences | StoryTime" };
+
+export default async function PreferencesPage() {
+  const session = await auth();
+  if (!session.userId || !session.sessionId) return session.redirectToSignIn();
   return (
-    <main className="appShell">
-      <section className="appHero">
-        <p className="eyebrow">Preferences</p>
-        <h1>Family controls</h1>
-        <p>Review account limits, library size, and beta configuration.</p>
-      </section>
-      <section className="appCards">
-        <article className="appCard">
-          <strong>Library size</strong>
-          <span>320 MB used of 1 GB</span>
-        </article>
-        <article className="appCard">
-          <strong>Credits</strong>
-          <span>3 adventures remaining</span>
-        </article>
-        <article className="appCard">
-          <strong>Mode</strong>
-          <span>Local demo mode enabled</span>
-        </article>
-      </section>
-    </main>
+    <Preferences
+      key={session.sessionId}
+      sessionId={session.sessionId}
+      privacyExportAvailable={privacyExportEnabled(process.env)}
+    />
   );
 }
