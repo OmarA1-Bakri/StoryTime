@@ -1,1 +1,1 @@
-export { CallUnavailable as default } from "../../components/CallUnavailable";
+export { IncomingCall as default } from "../../components/calls/IncomingCall";

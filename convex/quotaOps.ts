@@ -1,9 +1,9 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 import { assert } from "./lib/errors";
 import { now } from "./lib/time";
 
-export const getQuota = query({
+export const getQuota = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, args) =>
     await ctx.db
@@ -12,7 +12,7 @@ export const getQuota = query({
       .unique(),
 });
 
-export const setQuota = mutation({
+export const setQuota = internalMutation({
   args: { userId: v.id("users"), usedBytes: v.number(), limitBytes: v.number() },
   handler: async (ctx, args) => {
     assert(args.usedBytes >= 0, "invalid_used_bytes", "Used bytes must not be negative");

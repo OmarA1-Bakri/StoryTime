@@ -1,0 +1,57 @@
+.adult-safety-alerts {
+  width: min(68rem, calc(100% - 2rem));
+  margin: 1rem auto;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.adult-safety-alert {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: start;
+  padding: 0.875rem 1rem;
+  border: 1px solid #856239;
+  border-inline-start-width: 0.25rem;
+  border-radius: 0.75rem;
+  background: #fff5dc;
+  color: #352510;
+}
+
+.adult-safety-alert p {
+  margin: 0;
+}
+
+.adult-safety-alert [role="alert"] {
+  font-weight: 700;
+}
+
+.adult-safety-alert button {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: #fffaf0;
+  color: #352510;
+  font: inherit;
+  cursor: pointer;
+}
+
+.adult-safety-alert button[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.adult-safety-alert button:focus-visible {
+  outline: 2px solid #352510;
+  outline-offset: 3px;
+}
+
+.adult-safety-alert-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

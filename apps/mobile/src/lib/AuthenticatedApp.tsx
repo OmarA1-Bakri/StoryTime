@@ -4,7 +4,6 @@ import { ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { PropsWithChildren } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { AdultIdentityBootstrap } from "./AdultIdentityBootstrap";
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -24,7 +23,7 @@ export function AuthenticatedApp({ children }: PropsWithChildren) {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <AdultIdentityBootstrap>{children}</AdultIdentityBootstrap>
+        {children}
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );

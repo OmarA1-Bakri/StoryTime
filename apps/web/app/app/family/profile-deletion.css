@@ -1,0 +1,20 @@
+.family-profile-removal {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.family-profile-removal h2:focus {
+  outline: 3px solid #723cbb;
+  outline-offset: 3px;
+}
+
+.family-profile-removal .profile-removal-confirmation {
+  padding: 1rem;
+  border-inline-start: 0.25rem solid #852338;
+  border-radius: 0.4rem;
+  background: #fff3f5;
+}
+
+.profile-removal-confirmation h4 {
+  margin: 0;
+}

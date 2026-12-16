@@ -1,0 +1,112 @@
+.vault {
+  max-width: 62rem;
+  margin: auto;
+  padding: 1.25rem clamp(1rem, 5vw, 4rem) 5rem;
+  overflow-wrap: anywhere;
+}
+.vault nav,
+.vault-controls,
+.vault-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.vault nav,
+.vault-row {
+  justify-content: space-between;
+}
+.vault nav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.vault a {
+  color: var(--accent-deep);
+  font-weight: 750;
+  text-underline-offset: 0.25em;
+}
+.vault header {
+  margin-block: 2rem;
+  background: url("/storytime/moon-garden.svg") right center/contain no-repeat;
+  padding: 2rem 38% 2rem 0;
+}
+.vault header p {
+  font-weight: 800;
+  color: var(--accent-deep);
+}
+.vault h1 {
+  font:
+    560 clamp(2.35rem, 6vw, 4.6rem)/1.04 var(--font-display),
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.vault ul {
+  list-style: none;
+  padding: 0;
+}
+.vault-row {
+  background: var(--paper-strong);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  margin-block: 0.75rem;
+  text-decoration: none;
+}
+.vault-row strong {
+  flex: 1 1 16rem;
+  color: var(--ink);
+}
+.vault-row:hover strong {
+  text-decoration: underline;
+}
+.vault button,
+.vault select {
+  font: inherit;
+  font-weight: 700;
+  max-width: 100%;
+  border-radius: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent-deep);
+  background: var(--paper-strong);
+  color: var(--accent-deep);
+  cursor: pointer;
+}
+.vault button:hover,
+.vault button[aria-pressed="true"] {
+  background: var(--accent-deep);
+  color: white;
+}
+.vault :focus-visible {
+  outline: 3px solid #16526c;
+  outline-offset: 4px;
+}
+.vault video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #191721;
+  border-radius: 1rem;
+  margin-bottom: 1.25rem;
+}
+@media (max-width: 38rem) {
+  .vault header {
+    padding: 7rem 0 0;
+    background-position: top left;
+    background-size: auto 7rem;
+  }
+  .vault-row {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.5rem;
+  }
+  .vault-row strong {
+    flex: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.vault) {
+    scroll-behavior: auto;
+  }
+}

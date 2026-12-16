@@ -6,7 +6,15 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router", "@livekit/react-native-expo-plugin"],
+    "plugins": [
+      "expo-router",
+      "@livekit/react-native-expo-plugin",
+      "./plugins/withAndroidToolchain",
+      [
+        "expo-notifications",
+        { "defaultChannel": "expo_notifications_fallback_notification_channel" }
+      ]
+    ],
     "ios": {
       "bundleIdentifier": "com.omarbakri.storytime",
       "buildNumber": "1",

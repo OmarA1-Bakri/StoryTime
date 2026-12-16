@@ -1,0 +1,40 @@
+.storytime-adult[hidden] {
+  display: none !important;
+}
+
+.child-mode-shell {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  width: min(100%, 60rem);
+  padding-block: clamp(1rem, 4vw, 3rem);
+}
+
+.child-mode-heading {
+  color: #291a51;
+}
+
+.child-mode-card {
+  overflow-wrap: anywhere;
+}
+
+.child-mode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.child-mode button {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.child-mode button:focus-visible,
+.child-mode h1:focus-visible {
+  outline: 3px solid #7141ce;
+  outline-offset: 4px;
+}
+
+.child-mode-return {
+  margin-block-start: 1rem;
+}

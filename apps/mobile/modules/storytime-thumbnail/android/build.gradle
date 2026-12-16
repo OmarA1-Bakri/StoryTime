@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.storytimethumbnail'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.storytimethumbnail'
+
+  defaultConfig {
+    versionName = project.version.toString()
+  }
+}
+
+dependencies {
+  // Keep aligned with the OkHttp version in React Native's Android version catalog.
+  def okhttpVersion = '4.9.2'
+  implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
+  testImplementation "com.squareup.okhttp3:mockwebserver:$okhttpVersion"
+  testImplementation "com.squareup.okhttp3:okhttp-tls:$okhttpVersion"
+  testImplementation 'junit:junit:4.13.2'
+}

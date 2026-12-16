@@ -10,9 +10,13 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./_generated/server", async () => {
-  const { mutationGeneric, queryGeneric } =
+  const { internalMutationGeneric, mutationGeneric, queryGeneric } =
     await vi.importActual<typeof import("convex/server")>("convex/server");
-  return { mutation: mutationGeneric, query: queryGeneric };
+  return {
+    internalMutation: internalMutationGeneric,
+    mutation: mutationGeneric,
+    query: queryGeneric,
+  };
 });
 
 type Row = { _id: string } & Record<string, unknown>;
@@ -28,6 +32,7 @@ type FixtureOverrides = {
   familyProfileAssignments?: Row[];
   profiles?: Row[];
   accessGrants?: Row[];
+  childModeLocks?: Row[];
 };
 
 const ownerIdentity = { subject: "owner-subject" };
@@ -171,6 +176,7 @@ function fixture(overrides: FixtureOverrides = {}) {
       otherFamilyProfile,
     ],
     accessGrants: overrides.accessGrants ?? [ownerGrant, activeGrant, invitedGrant],
+    childModeLocks: overrides.childModeLocks ?? [],
   };
 
   const get = vi.fn(
@@ -188,13 +194,14 @@ function fixture(overrides: FixtureOverrides = {}) {
       };
       build({ eq });
       return {
+        first: async () => rows[0] ?? null,
         take: async (limit: number) => rows.slice(0, limit),
         collect: async () => rows,
         unique: async () => {
-          if (rows.length !== 1) {
-            throw new Error(`expected one ${table} row, received ${rows.length}`);
+          if (rows.length > 1) {
+            throw new Error(`expected at most one ${table} row, received ${rows.length}`);
           }
-          return rows[0];
+          return rows[0] ?? null;
         },
       };
     },
@@ -522,6 +529,35 @@ describe.each(profileListings)("$name owner profile read", ({ handler }) => {
 });
 
 describe("requireProfileCapability profile tenancy", () => {
+  it("denies an owner without a session claim while any of their child-mode locks is active", async () => {
+    const { db } = fixture({
+      childModeLocks: [
+        { _id: "released-owner-lock", userId: "owner", releasedAt: 1 },
+        { _id: "first-active-owner-lock", userId: "owner" },
+        { _id: "second-active-owner-lock", userId: "owner" },
+      ],
+    });
+
+    await expectRejection(
+      () => requireProfileCapability(context(db, ownerIdentity), "profile", "profiles:view"),
+      { code: "child_mode_session_unavailable" },
+    );
+    expect(db.get).not.toHaveBeenCalled();
+  });
+
+  it("ignores released owner locks and active locks for other adults", async () => {
+    const { db } = fixture({
+      childModeLocks: [
+        { _id: "released-owner-lock", userId: "owner", releasedAt: 1 },
+        { _id: "active-guardian-lock", userId: "guardian" },
+      ],
+    });
+
+    await expect(
+      requireProfileCapability(context(db, ownerIdentity), "profile", "profiles:view"),
+    ).resolves.toMatchObject({ profile: { _id: "profile" } });
+  });
+
   it("allows the family owner to read an active current-tenant profile", async () => {
     const { db } = fixture();
 

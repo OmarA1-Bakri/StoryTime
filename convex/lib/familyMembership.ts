@@ -60,6 +60,7 @@ export async function requireCanonicalOwnerMembership(
   ctx: QueryCtx | MutationCtx,
   family: Doc<"families">,
 ) {
+  if (family.status !== "active") throw new Error("family_owner_invariant_broken");
   const owner = await ctx.db.get(family.ownerUserId);
   if (!isActiveAdult(owner)) throw new Error("family_owner_invariant_broken");
 
@@ -76,6 +77,7 @@ export async function ensureCanonicalOwnerMembership(
   family: Doc<"families">,
   source: OwnerMembershipSource,
 ): Promise<Id<"familyMembers">> {
+  if (family.status !== "active") throw new Error("family_owner_inactive");
   const owner = await ctx.db.get(family.ownerUserId);
   if (!isActiveAdult(owner)) throw new Error("family_owner_inactive");
 

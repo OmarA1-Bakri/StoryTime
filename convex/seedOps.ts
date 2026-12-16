@@ -1,7 +1,6 @@
-import { mutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-import { assert } from "./lib/errors";
-import { now } from "./lib/time";
+import { DomainError } from "./lib/errors";
 
 const seed = v.object({
   character: v.string(),
@@ -11,13 +10,10 @@ const seed = v.object({
   visualFormat: v.string(),
 });
 
-export const lockSeed = mutation({
+// A stale legacy command must never recreate seed data cleared by campaign cleanup.
+export const lockSeed = internalMutation({
   args: { campaignId: v.id("campaigns"), storySeed: seed },
-  handler: async (ctx, args) => {
-    const campaign = await ctx.db.get(args.campaignId);
-    assert(campaign, "campaign_missing", "Campaign not found");
-    assert(!campaign.storySeed, "seed_already_locked", "Story seed is already locked");
-    await ctx.db.patch(args.campaignId, { storySeed: args.storySeed, updatedAt: now() });
-    return args.storySeed;
+  handler: async () => {
+    throw new DomainError("legacy_seed_disabled", "Legacy campaign seed locking is disabled");
   },
 });

@@ -117,8 +117,9 @@ export const backfillProfileGrants = internalMutation({
           createdAt: timestamp,
           updatedAt: timestamp,
         });
-        member = await ctx.db.get(memberId);
-        if (!member) throw new Error("membership_migration_insert_failed");
+        const insertedMember = await ctx.db.get(memberId);
+        if (!insertedMember) throw new Error("membership_migration_insert_failed");
+        member = insertedMember;
         insertedMembers += 1;
       }
 

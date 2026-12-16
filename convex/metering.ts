@@ -1,18 +1,16 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
-import { assert } from "./lib/errors";
-import { now } from "./lib/time";
+import { DomainError } from "./lib/errors";
 
-export const listForUser = query({
+// Legacy metering lacks trusted attribution. Reject stale internal calls before accessing storage.
+export const listForUser = internalQuery({
   args: { userId: v.id("users") },
-  handler: async (ctx, args) =>
-    await ctx.db
-      .query("usageLedger")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .collect(),
+  handler: async () => {
+    throw new DomainError("legacy_metering_disabled", "Legacy metering is disabled");
+  },
 });
 
-export const addMeter = mutation({
+export const addMeter = internalMutation({
   args: {
     userId: v.id("users"),
     sessionId: v.optional(v.id("sessions")),
@@ -20,15 +18,7 @@ export const addMeter = mutation({
     quantity: v.number(),
     provider: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    assert(args.quantity >= 0, "invalid_quantity", "Quantity must not be negative");
-    return await ctx.db.insert("usageLedger", {
-      userId: args.userId,
-      sessionId: args.sessionId,
-      type: args.type,
-      quantity: args.quantity,
-      provider: args.provider,
-      createdAt: now(),
-    });
+  handler: async () => {
+    throw new DomainError("legacy_metering_disabled", "Legacy metering is disabled");
   },
 });

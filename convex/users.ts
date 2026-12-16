@@ -1,17 +1,40 @@
 import { decideClerkIdentityTransition } from "@storytime/validators";
-import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import {
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { requireAdultSession } from "./lib/childMode";
+import { DomainError } from "./lib/errors";
+import { quarantineDeletedClerkOwner } from "./lib/ownerResolution";
 import { now } from "./lib/time";
+
+async function requireMockAccountAccess(
+  ctx: MutationCtx | QueryCtx,
+  disabledCode: "mock_identity_disabled" | "email_lookup_disabled",
+) {
+  const environment = process.env.APP_ENV;
+  if (environment !== "development" && environment !== "test" && environment !== "preview") {
+    throw new Error(disabledCode);
+  }
+  if (await ctx.auth.getUserIdentity()) await requireAdultSession(ctx);
+}
 
 export const upsertMockAdult = mutation({
   args: { email: v.string(), displayName: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    if (process.env.APP_ENV === "production") throw new Error("mock_identity_disabled");
+    await requireMockAccountAccess(ctx, "mock_identity_disabled");
     const existing = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .unique();
     if (existing) {
+      if (existing.authProvider !== "mock" || existing.authSubject !== undefined) {
+        throw new Error("mock_email_in_use");
+      }
       await ctx.db.patch(existing._id, {
         displayName: args.displayName ?? existing.displayName,
         updatedAt: now(),
@@ -33,8 +56,12 @@ export const upsertMockAdult = mutation({
 export const ensureCurrentAdult = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("authentication_required");
+    const identity = await requireAdultSession(ctx).catch((error: unknown) => {
+      if (error instanceof DomainError && error.code === "authentication_required") {
+        throw new Error("authentication_required");
+      }
+      throw error;
+    });
     const email =
       typeof identity.email === "string" && identity.email.trim()
         ? identity.email.trim().toLowerCase()
@@ -92,7 +119,12 @@ export const applyClerkIdentityEvent = internalMutation({
       .query("identitySyncEvents")
       .withIndex("by_event_id", (q) => q.eq("eventId", event.eventId))
       .unique();
-    if (replay) return replay.userId;
+    if (replay) {
+      if (replay.eventType === "user.deleted" && event.eventType === "user.deleted") {
+        await quarantineDeletedClerkOwner(ctx, replay.userId);
+      }
+      return replay.userId;
+    }
 
     const processedAt = now();
     const existing = await ctx.db
@@ -103,7 +135,7 @@ export const applyClerkIdentityEvent = internalMutation({
       existing
         ? {
             identityStatus:
-              existing.identityStatus ?? (existing.status === "deleted" ? "deleted" : "active"),
+              existing.status === "deleted" ? "deleted" : (existing.identityStatus ?? "active"),
             identityUpdatedAt: existing.identityUpdatedAt,
             lastIdentityEventId: existing.lastIdentityEventId,
           }
@@ -131,8 +163,10 @@ export const applyClerkIdentityEvent = internalMutation({
         });
       } else {
         userId = await ctx.db.insert("users", {
-          ...(event.email ? { email: event.email } : {}),
-          ...(event.displayName ? { displayName: event.displayName } : {}),
+          ...(event.accountStatus !== "deleted" && event.email ? { email: event.email } : {}),
+          ...(event.accountStatus !== "deleted" && event.displayName
+            ? { displayName: event.displayName }
+            : {}),
           authSubject: event.subject,
           authProvider: "clerk",
           role: "adult",
@@ -159,6 +193,7 @@ export const applyClerkIdentityEvent = internalMutation({
       occurredAt: event.occurredAt,
       processedAt,
     });
+    if (event.accountStatus === "deleted") await quarantineDeletedClerkOwner(ctx, userId);
     return userId;
   },
 });
@@ -166,7 +201,15 @@ export const applyClerkIdentityEvent = internalMutation({
 export const getCurrent = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
+    const identity = await requireAdultSession(ctx).catch((error: unknown) => {
+      if (
+        error instanceof DomainError &&
+        (error.code === "authentication_required" || error.code === "child_mode_locked")
+      ) {
+        return null;
+      }
+      throw error;
+    });
     if (!identity) return null;
     const user = await ctx.db
       .query("users")
@@ -187,10 +230,11 @@ export const getCurrent = query({
 export const getByEmail = query({
   args: { email: v.string() },
   handler: async (ctx, args) => {
-    if (process.env.APP_ENV === "production") throw new Error("email_lookup_disabled");
-    return ctx.db
+    await requireMockAccountAccess(ctx, "email_lookup_disabled");
+    const user = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .unique();
+    return user?.authProvider === "mock" && user.authSubject === undefined ? user : null;
   },
 });

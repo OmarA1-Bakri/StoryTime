@@ -1,24 +1,11 @@
-import "../../shell.css";
+import { auth } from "@clerk/nextjs/server";
+import { Library } from "../library";
+import "../library.css";
+
+export const metadata = { title: "Private replay | StoryTime", referrer: "no-referrer" as const };
 
 export default async function ChapterPage({ params }: { params: Promise<{ chapterId: string }> }) {
-  const { chapterId } = await params;
-  return (
-    <main className="appShell">
-      <section className="appHero">
-        <p className="eyebrow">Chapter detail</p>
-        <h1>{chapterId.replaceAll("-", " ")}</h1>
-        <p>Replay, continue the story, or review processing status.</p>
-      </section>
-      <section className="appCards">
-        <article className="appCard">
-          <strong>Status</strong>
-          <span>Ready · 320 MB</span>
-        </article>
-        <article className="appCard">
-          <strong>Timeline</strong>
-          <span>8 scenes · 2 tracks · 12 events</span>
-        </article>
-      </section>
-    </main>
-  );
+  const session = await auth();
+  if (!session.userId || !session.sessionId) return session.redirectToSignIn();
+  return <Library sessionId={session.sessionId} chapterId={(await params).chapterId} />;
 }

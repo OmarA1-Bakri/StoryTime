@@ -21,8 +21,10 @@ export const familyDataRegionSchema = z
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid family data region");
 
+export const familyStatusSchema = z.enum(["active", "ownership_pending", "deleting", "deleted"]);
+
 export const familyTenantMetadataSchema = z.object({
-  status: z.enum(["active", "deleting", "deleted"]),
+  status: familyStatusSchema,
   regionKey: familyDataRegionSchema,
   configVersion: z.literal(FAMILY_CONFIG_VERSION),
   schemaVersion: z.literal(FAMILY_SCHEMA_VERSION),
@@ -67,7 +69,7 @@ export function decideFamilyResourceLink(
 
 export function planLegacyFamilyMigration(input: {
   ownerStatus: "active" | "disabled" | "deleted" | "missing";
-  candidateFamilies: Array<{ id: string; status: "active" | "deleting" | "deleted" }>;
+  candidateFamilies: Array<{ id: string; status: z.infer<typeof familyStatusSchema> }>;
 }):
   | { action: "create" }
   | { action: "attach"; familyId: string }

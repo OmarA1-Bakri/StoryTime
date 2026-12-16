@@ -1,352 +1,468 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-type Step =
-  | "gate"
-  | "dashboard"
-  | "alert"
-  | "connect"
-  | "handoff"
-  | "setup"
-  | "story"
-  | "checkpoint"
-  | "vault";
+const scenes = [
+  {
+    id: "gate",
+    label: "Protected gate",
+    heading: "Before StoryTime can record",
+    copy: "A trusted adult gives permission to record voice and video for a private family replay. See how families begin a story together.",
+    action: "Continue to parent verification",
+  },
+  {
+    id: "dashboard",
+    label: "Adult dashboard",
+    heading: "Dad is waiting for Rania",
+    copy: "A nearby adult opens StoryTime and checks who’s calling. Children join with a trusted adult.",
+    action: "Connect with Dad",
+  },
+  {
+    id: "alert",
+    label: "Adventure alert",
+    heading: "Dad wants to start a story with Rania",
+    copy: "Ready to open the sample invitation? A nearby adult decides when it’s time to join.",
+    action: "Connect with Dad",
+  },
+  {
+    id: "connect",
+    label: "Adult connect",
+    heading: "Adults connect first",
+    copy: "The nearby adult checks that it’s Dad in the adult-only lobby. The lobby is unrecorded.",
+    action: "Dad is visible",
+  },
+  {
+    id: "handoff",
+    label: "Child handoff",
+    heading: "Dad is connected",
+    copy: "In a real call, both adults accept recording before the nearby adult hands over to Rania.",
+    action: "Start child-safe mode",
+  },
+  {
+    id: "setup",
+    label: "Dice setup",
+    heading: "Roll the story dice",
+    copy: "Pick five ingredients for your chapter.",
+    action: "Lock story seed",
+  },
+  {
+    id: "story",
+    label: "Story room",
+    heading: "The moon-cheese rocket starts to glow.",
+    copy: "Take turns adding ideas to your story.",
+    action: "Pass the story baton",
+  },
+  {
+    id: "checkpoint",
+    label: "Checkpoint",
+    heading: "You’ve been adventuring for 15 minutes",
+    copy: "At this sample checkpoint, an adult can keep telling the story or pause and open the sample chapter.",
+    action: "Pause and save",
+  },
+  {
+    id: "vault",
+    label: "Replay vault",
+    heading: "Story saved",
+    copy: "The sample chapter is a three-page illustrated story. In a real family Vault, only approved family members can open a replay.",
+    action: "Watch sample",
+  },
+] as const;
 
-const steps: Step[] = [
-  "gate",
-  "dashboard",
-  "alert",
-  "connect",
-  "handoff",
-  "setup",
-  "story",
-  "checkpoint",
-  "vault",
+type SceneId = (typeof scenes)[number]["id"];
+type Speaker = "Dad" | "Rania";
+
+const choices = [
+  { label: "Character", options: ["Space princess", "Rocket rabbit", "Tiny dragon"] },
+  { label: "Setting", options: ["Moon garden", "Cloud castle", "Rainbow ring"] },
+  { label: "Problem", options: ["Lost starlight", "Missing map", "Sleepy comet"] },
+  { label: "Tone", options: ["Silly and brave", "Cozy and kind", "Mysterious"] },
+  { label: "Visual", options: ["Warm storybook", "Candy colors", "Night sky"] },
 ];
 
-const labels: Record<Step, string> = {
-  gate: "Protected gate",
-  dashboard: "Adult dashboard",
-  alert: "Adventure alert",
-  connect: "Adult connect",
-  handoff: "Child handoff",
-  setup: "Dice setup",
-  story: "Story room",
-  checkpoint: "Checkpoint",
-  vault: "Replay vault",
+const pageArt = ["story", "handoff", "vault"] as const;
+
+const problemDetails: Record<string, { clue: string; ending: string }> = {
+  "Lost starlight": {
+    clue: "One little lantern had lost its light.",
+    ending:
+      "they tucked the star inside the lantern. Every flower opened and the moon glowed a little brighter.",
+  },
+  "Missing map": {
+    clue: "A trail of silver footprints vanished behind a cloud.",
+    ending:
+      "they followed the silver footprints to a door in the clouds. The missing map was waiting inside.",
+  },
+  "Sleepy comet": {
+    clue: "A little comet was yawning in the flowerbed.",
+    ending:
+      "they tucked the comet into a bed of clouds. Every flower closed its petals and the sky grew quiet.",
+  },
 };
 
-const dice = [
-  ["Character", "Space princess"],
-  ["Setting", "Moon garden"],
-  ["Problem", "Lost starlight"],
-  ["Tone", "Silly and brave"],
-  ["Visual", "Warm storybook"],
-];
+const toneBeats: Record<string, string> = {
+  "Silly and brave": "The rocket let out a cheesy burp, and Rania laughed and cheered it on.",
+  "Cozy and kind":
+    "Rania waved to the sleepy flowers as the rocket tucked them in with warm light.",
+  Mysterious: "The rocket blinked twice, and a little light below blinked back.",
+};
+
+const visualWords: Record<string, string> = {
+  "Warm storybook": "storybook",
+  "Candy colors": "candy-bright",
+  "Night sky": "starlit",
+};
+
+const sceneSymbols: Record<SceneId, string> = {
+  gate: "",
+  dashboard: "☁",
+  alert: "✉",
+  connect: "♡",
+  handoff: "✦",
+  setup: "⚄",
+  story: "",
+  checkpoint: "Ⅱ",
+  vault: "✦",
+};
 
 export function StoryTimeDemo() {
-  const [stepIndex, setStepIndex] = useState(0);
-  const [baton, setBaton] = useState<"Dad" | "Rania">("Dad");
-  const step = steps[stepIndex];
-  const progress = useMemo(() => Math.round(((stepIndex + 1) / steps.length) * 100), [stepIndex]);
-  const next = () => setStepIndex((current) => Math.min(current + 1, steps.length - 1));
-  const back = () => setStepIndex((current) => Math.max(current - 1, 0));
+  const [sceneIndex, setSceneIndex] = useState(0);
+  const [baton, setBaton] = useState<Speaker>("Dad");
+  const [seed, setSeed] = useState(() => choices.map(({ options }) => options[0]));
+  const [invitationSnoozed, setInvitationSnoozed] = useState(false);
+  const [continued, setContinued] = useState(false);
+  const [sampleRemoved, setSampleRemoved] = useState(false);
+  const [samplePage, setSamplePage] = useState<number | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const picker = useRef<HTMLDetailsElement>(null);
+  const watchButton = useRef<HTMLButtonElement>(null);
+  const focusTarget = useRef<"heading" | "watch" | null>(null);
+
+  useEffect(() => {
+    if (focusTarget.current === "heading") {
+      heading.current?.focus();
+    }
+    if (focusTarget.current === "watch") {
+      watchButton.current?.focus();
+    }
+    focusTarget.current = null;
+  }, [sceneIndex, samplePage, sampleRemoved]);
+
+  const scene = scenes[sceneIndex];
+  const reading = samplePage !== null;
+  const removed = scene.id === "vault" && sampleRemoved;
+  const nextSpeaker = baton === "Dad" ? "Rania" : "Dad";
+  const [character, setting, problem, tone, visual] = seed;
+  const problemDetail = problemDetails[problem] ?? problemDetails["Lost starlight"];
+  const toneBeat = toneBeats[tone] ?? toneBeats["Silly and brave"];
+  const visualWord = visualWords[visual] ?? "storybook";
+  const storyPrompt = `The ${character.toLowerCase()} is exploring the ${visualWord} ${setting.toLowerCase()}, on the trail of the ${problem.toLowerCase()}. Add ${tone.toLowerCase()} ideas and pass the baton.`;
+  const vaultCopy = `The ${problem.toLowerCase()} is a three-page illustrated sample. In a real family Vault, only approved family members can open a replay.`;
+  const samplePages = [
+    `At moonrise, Rania and the ${character.toLowerCase()} found a ${visualWord} ${setting.toLowerCase()} full of sleepy flowers. ${problemDetail.clue}`,
+    `Dad imagined a moon-cheese rocket. Rania and the ${character.toLowerCase()} sent it looping over the ${setting.toLowerCase()}. ${toneBeat}`,
+    `Back in the ${setting.toLowerCase()}, ${problemDetail.ending}`,
+  ];
+  const storyText = continued ? "Continuing the sample chapter." : storyPrompt;
+  const headingText = reading
+    ? `The ${problem.toLowerCase()}`
+    : removed
+      ? "Sample removed"
+      : scene.heading;
+
+  function goTo(index: number) {
+    if (picker.current) {
+      picker.current.open = false;
+    }
+    if (index === sceneIndex && !reading) {
+      heading.current?.focus();
+      return;
+    }
+    focusTarget.current = "heading";
+    setSamplePage(null);
+    setSceneIndex(index);
+  }
+
+  function openPage(page: number) {
+    if (page < 0 || page >= samplePages.length) return;
+    focusTarget.current = "heading";
+    setSamplePage(page);
+  }
+
+  function toggleSample() {
+    focusTarget.current = sampleRemoved ? "watch" : "heading";
+    setSampleRemoved(!sampleRemoved);
+  }
+
+  function primaryAction() {
+    switch (scene.id) {
+      case "dashboard":
+        setInvitationSnoozed(false);
+        break;
+      case "story":
+        setBaton(nextSpeaker);
+        return;
+      case "vault":
+        if (sampleRemoved) {
+          toggleSample();
+        } else {
+          openPage(0);
+        }
+        return;
+    }
+    goTo(sceneIndex + 1);
+  }
 
   return (
     <main className="demoPage">
       <header className="demoHeader">
         <Link className="demoBrand" href="/" aria-label="StoryTime home">
-          <span aria-hidden="true">ST</span>
+          <Image src="/storytime/story-mark.svg" alt="" width={42} height={42} />
           StoryTime
         </Link>
-        <div className="demoHeaderMeta">
-          <span>Synthetic walkthrough</span>
-          <Link href="/child-privacy">Child privacy</Link>
-        </div>
+        <Link className="demoPrivacy" href="/child-privacy">
+          Child privacy
+        </Link>
       </header>
 
-      <div className="demoShell">
-        <aside className="demoRail">
-          <p className="eyebrow">Protected adventure call</p>
-          <h1>Follow the trust boundary, step by step.</h1>
-          <p className="railIntro">
-            This staged walkthrough uses fictional family data and makes each adult control visible
-            before a child enters the story.
-          </p>
+      <div className="demoBook">
+        <section className="demoScene" data-scene={scene.id} aria-labelledby="demo-scene-heading">
+          <SceneArt scene={reading ? pageArt[samplePage] : scene.id} />
 
-          <div
-            className="demoMeter"
-            role="progressbar"
-            aria-label="Demo progress"
-            aria-valuemin={1}
-            aria-valuemax={steps.length}
-            aria-valuenow={stepIndex + 1}
-          >
-            <span style={{ width: `${progress}%` }} />
+          <div className="demoPanel">
+            <p className="demoStatus">
+              <span aria-hidden="true">✦</span>
+              <span>Sample adventure · No recording</span>
+            </p>
+            <h1 ref={heading} id="demo-scene-heading" tabIndex={-1}>
+              {headingText}
+            </h1>
+            {reading ? (
+              <>
+                <p className="demoPageCount" role="status">
+                  Page {samplePage + 1} of {samplePages.length}
+                </p>
+                <p className="demoCopy">{samplePages[samplePage]}</p>
+                <div className="demoActions">
+                  <button
+                    type="button"
+                    className="demoSecondary"
+                    disabled={samplePage === 0}
+                    onClick={() => openPage(samplePage - 1)}
+                  >
+                    Previous page
+                  </button>
+                  <button
+                    type="button"
+                    className="demoPrimary"
+                    disabled={samplePage === samplePages.length - 1}
+                    onClick={() => openPage(samplePage + 1)}
+                  >
+                    Next page
+                  </button>
+                  <button
+                    type="button"
+                    className="demoTextButton"
+                    onClick={() => {
+                      focusTarget.current = "watch";
+                      setSamplePage(null);
+                    }}
+                  >
+                    Close sample
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="demoCopy">
+                  {removed
+                    ? "The illustrated sample was removed from this demo’s Vault."
+                    : scene.id === "story"
+                      ? storyText
+                      : scene.id === "vault"
+                        ? vaultCopy
+                        : scene.copy}
+                </p>
+                {scene.id === "dashboard" && invitationSnoozed && (
+                  <p className="demoNotice" role="status">
+                    Invitation snoozed for this demo.
+                  </p>
+                )}
+                {scene.id === "setup" && (
+                  <div className="demoChoices">
+                    {choices.map(({ label, options }, index) => (
+                      <label key={label}>
+                        {label}
+                        <select
+                          value={seed[index]}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            setSeed((current) =>
+                              current.map((choice, item) => (item === index ? value : choice)),
+                            );
+                          }}
+                        >
+                          {options.map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {scene.id === "story" && (
+                  <div className="demoStoryDetails">
+                    <p className="demoBaton" role="status">
+                      <span aria-hidden="true">✦</span> {baton}’s turn
+                    </p>
+                    <details className="demoSeed">
+                      <summary>Story seed</summary>
+                      <p>{seed.join(" · ")}</p>
+                    </details>
+                  </div>
+                )}
+
+                <div className="demoActions">
+                  <button
+                    ref={scene.id === "vault" && !removed ? watchButton : undefined}
+                    type="button"
+                    className="demoPrimary"
+                    onClick={primaryAction}
+                  >
+                    {removed ? "Restore sample" : scene.action}
+                    <span aria-hidden="true"> →</span>
+                  </button>
+                  {scene.id === "alert" && (
+                    <button
+                      type="button"
+                      className="demoSecondary"
+                      onClick={() => {
+                        setInvitationSnoozed(true);
+                        goTo(sceneIndex - 1);
+                      }}
+                    >
+                      Not now
+                    </button>
+                  )}
+                  {scene.id === "story" && (
+                    <button
+                      type="button"
+                      className="demoSecondary"
+                      onClick={() => goTo(sceneIndex + 1)}
+                    >
+                      Adult checkpoint
+                    </button>
+                  )}
+                  {(scene.id === "checkpoint" || (scene.id === "vault" && !removed)) && (
+                    <button
+                      type="button"
+                      className="demoSecondary"
+                      onClick={() => {
+                        setContinued(true);
+                        goTo(scenes.findIndex(({ id }) => id === "story"));
+                      }}
+                    >
+                      {scene.id === "vault" ? "Continue story" : "Continue"}
+                    </button>
+                  )}
+                  {scene.id === "vault" && !removed && (
+                    <button type="button" className="demoTextButton" onClick={toggleSample}>
+                      Remove sample
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
-          <p className="progressLabel">
-            <strong>{String(stepIndex + 1).padStart(2, "0")}</strong>
-            <span>of {String(steps.length).padStart(2, "0")}</span>
-          </p>
-
-          <nav className="stepNav" aria-label="Walkthrough steps">
-            {steps.map((item, index) => (
-              <button
-                key={item}
-                type="button"
-                className={item === step ? "active" : ""}
-                aria-current={item === step ? "step" : undefined}
-                onClick={() => setStepIndex(index)}
-              >
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                {labels[item]}
-              </button>
-            ))}
-          </nav>
-
-          <p className="railNote">
-            <span aria-hidden="true" />
-            No real recording or provider request occurs in this demo.
-          </p>
-        </aside>
-
-        <section className="deviceStage" aria-label={`${labels[step]} preview`}>
-          <div className="deviceFrame">
-            <div className="deviceChrome" aria-hidden="true">
-              <span>9:41</span>
-              <i />
-              <span>Protected</span>
-            </div>
-            <div className="deviceScreen" key={step} aria-live="polite">
-              {step === "gate" && (
-                <Panel
-                  kicker="Adult control · 01"
-                  title="Before StoryTime can record"
-                  copy="StoryTime records child and adult voice/video, stores private replay chapters, and may send transcript and image prompts to configured AI providers. Children do not get public accounts."
-                  cta="Continue to parent verification"
-                  onNext={next}
-                />
-              )}
-              {step === "dashboard" && (
-                <Panel
-                  kicker="Nearby adult · 02"
-                  title="Dad is waiting for Rania"
-                  copy="The child-side adult authenticates, confirms Dad is visible, then starts child-safe mode."
-                  cta="Connect with Dad"
-                  onNext={next}
-                />
-              )}
-              {step === "alert" && (
-                <Panel
-                  kicker="Invitation · 03"
-                  title="Dad wants to start a story with Rania"
-                  copy="Adventure Call Alert keeps the moment special without exposing child login or contact discovery."
-                  cta="Connect with Dad"
-                  secondary="Not now"
-                  onNext={next}
-                />
-              )}
-              {step === "connect" && (
-                <Panel
-                  kicker="Unrecorded lobby · 04"
-                  title="Adults connect first"
-                  copy="Both adults meet in an unrecorded lobby. The child-side adult confirms the remote adult before handoff."
-                  cta="Dad is visible"
-                  onNext={next}
-                />
-              )}
-              {step === "handoff" && (
-                <Panel
-                  kicker="Handoff · 05"
-                  title="Dad is connected"
-                  copy="Recording begins only when story setup starts. Hand the phone to Rania when you are ready."
-                  cta="Start child-safe mode"
-                  onNext={next}
-                />
-              )}
-              {step === "setup" && <SetupPanel onNext={next} />}
-              {step === "story" && <StoryPanel baton={baton} setBaton={setBaton} onNext={next} />}
-              {step === "checkpoint" && (
-                <Panel
-                  kicker="Adult-only checkpoint · 08"
-                  title="You’ve been adventuring for 15 minutes"
-                  copy="Continue, pause and save, create an ending, end the chapter, or replay the story so far."
-                  cta="Pause and save"
-                  onNext={next}
-                />
-              )}
-              {step === "vault" && <VaultPanel />}
-            </div>
-          </div>
-
-          <footer className="demoControls" aria-label="Demo controls">
-            <button type="button" onClick={back} disabled={stepIndex === 0}>
-              <span aria-hidden="true">←</span> Back
-            </button>
-            <span>{labels[step]}</span>
-            <button type="button" onClick={next} disabled={stepIndex === steps.length - 1}>
-              Next <span aria-hidden="true">→</span>
-            </button>
-          </footer>
         </section>
+
+        <nav className="demoNavigation" aria-label="Demo controls">
+          <div className="demoControls">
+            <button
+              type="button"
+              className="demoSecondary"
+              onClick={() => goTo(sceneIndex - 1)}
+              disabled={sceneIndex === 0}
+            >
+              <span aria-hidden="true">← </span>Back
+            </button>
+            <div className="demoProgress">
+              <span>
+                Scene {sceneIndex + 1} of {scenes.length}
+              </span>
+              <div
+                className="demoMeter"
+                role="progressbar"
+                aria-label="Demo progress"
+                aria-valuemin={1}
+                aria-valuemax={scenes.length}
+                aria-valuenow={sceneIndex + 1}
+                aria-valuetext={`Scene ${sceneIndex + 1} of ${scenes.length}: ${scene.label}`}
+              >
+                {scenes.map(({ id }, index) => (
+                  <span key={id} data-filled={index <= sceneIndex} />
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="demoSecondary"
+              onClick={() => goTo(sceneIndex + 1)}
+              disabled={sceneIndex === scenes.length - 1}
+            >
+              Next<span aria-hidden="true"> →</span>
+            </button>
+          </div>
+          <details className="demoPicker" ref={picker}>
+            <summary>Scenes</summary>
+            <ul aria-label="Walkthrough steps">
+              {scenes.map(({ id, label }, index) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="demoSecondary"
+                    aria-current={id === scene.id ? "step" : undefined}
+                    onClick={() => goTo(index)}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </nav>
       </div>
     </main>
   );
 }
 
-function Panel({
-  kicker,
-  title,
-  copy,
-  cta,
-  secondary,
-  onNext,
-}: {
-  kicker: string;
-  title: string;
-  copy: string;
-  cta: string;
-  secondary?: string;
-  onNext: () => void;
-}) {
-  return (
-    <article className="demoPanel">
-      <div className="panelMark" aria-hidden="true">
-        <i />
-        <i />
-        <i />
+function SceneArt({ scene }: { scene: SceneId }) {
+  if (scene === "gate" || scene === "story" || scene === "vault") {
+    return (
+      <div className="demoArt demoGarden" data-art={scene}>
+        <Image
+          src="/storytime/moon-garden.svg"
+          alt="A rabbit astronaut flying over the moon garden"
+          width={800}
+          height={640}
+          priority={scene === "gate"}
+        />
       </div>
-      <p className="panelKicker">{kicker}</p>
-      <h2>{title}</h2>
-      <p className="panelCopy">{copy}</p>
-      <div className="panelActions">
-        <button type="button" className="demoPrimary" onClick={onNext}>
-          {cta}
-        </button>
-        {secondary && (
-          <button type="button" className="demoSecondary">
-            {secondary}
-          </button>
-        )}
-      </div>
-      <p className="assurance">
-        <span aria-hidden="true" /> Adult-controlled action
-      </p>
-    </article>
-  );
-}
-
-function SetupPanel({ onNext }: { onNext: () => void }) {
-  return (
-    <article className="demoPanel setupPanel">
-      <p className="panelKicker">Child-safe mode · 06</p>
-      <h2>Roll the story dice</h2>
-      <p className="panelCopy">Five choices give this chapter its own curious little world.</p>
-      <div className="diceGrid">
-        {dice.map(([label, value], index) => (
-          <div key={label}>
-            <span>
-              {String(index + 1).padStart(2, "0")} · {label}
-            </span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <button type="button" className="demoPrimary" onClick={onNext}>
-        Lock story seed
-      </button>
-    </article>
-  );
-}
-
-function StoryPanel({
-  baton,
-  setBaton,
-  onNext,
-}: {
-  baton: "Dad" | "Rania";
-  setBaton: (value: "Dad" | "Rania") => void;
-  onNext: () => void;
-}) {
-  const nextSpeaker = baton === "Dad" ? "Rania" : "Dad";
+    );
+  }
 
   return (
-    <article className="storyRoom">
-      <header className="storyRoomHeader">
-        <div>
-          <p className="panelKicker">Live chapter · 07</p>
-          <strong>The moon garden</strong>
-        </div>
-        <span className="recording">
-          <i /> Recording
-        </span>
-      </header>
-      <div className="videos" aria-label="Call participants">
-        <div>
-          <span>D</span>
-          <strong>Dad</strong>
-          <small>Remote adult</small>
-        </div>
-        <div>
-          <span>R</span>
-          <strong>Rania</strong>
-          <small>Child-safe mode</small>
-        </div>
-      </div>
-      <div className="storyCanvas">
-        <div className="canvasMoon" aria-hidden="true" />
-        <div className="canvasLandscape" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-        <p>Scene 04 · shaping {baton}&apos;s idea</p>
-        <h2>The moon-cheese rocket starts to glow.</h2>
-      </div>
-      <div className="storyActions">
-        <button type="button" className="batonButton" onClick={() => setBaton(nextSpeaker)}>
-          Pass the story baton <span aria-hidden="true">→</span>
-          <small>{nextSpeaker}&apos;s turn next</small>
-        </button>
-        <button type="button" className="demoSecondary" onClick={onNext}>
-          Adult checkpoint
-        </button>
-      </div>
-    </article>
-  );
-}
-
-function VaultPanel() {
-  return (
-    <article className="demoPanel vaultPanel">
-      <p className="panelKicker">Private replay vault · 09</p>
-      <h2>Story saved</h2>
-      <div className="chapterCover" aria-hidden="true">
-        <span>Chapter 01</span>
-        <strong>The lost starlight</strong>
-        <div>
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-      <div className="chapterDetails">
-        <strong>Rania and the Space Princess</strong>
-        <span>14 minutes · 8 scenes · Private family replay</span>
-      </div>
-      <div className="panelActions">
-        <button type="button" className="demoPrimary">
-          Watch chapter
-        </button>
-        <button type="button" className="demoSecondary">
-          Continue story
-        </button>
-        <button type="button" className="textButton">
-          Delete
-        </button>
-      </div>
-    </article>
+    <div className="demoArt demoOrbit" data-art={scene} aria-hidden="true">
+      <span className="demoPlanet" />
+      <span className="demoOrbitRing" />
+      <span className="demoCloud demoCloudOne" />
+      <span className="demoCloud demoCloudTwo" />
+      <span className="demoSpark demoSparkOne">✦</span>
+      <span className="demoSpark demoSparkTwo">✧</span>
+      <span className="demoSpark demoSparkThree">✦</span>
+      <Image className="demoRocket" src="/storytime/rocket.svg" alt="" width={128} height={128} />
+      <span className="demoSceneSymbol">{sceneSymbols[scene]}</span>
+    </div>
   );
 }

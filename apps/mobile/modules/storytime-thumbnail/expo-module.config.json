@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StoryTimeThumbnailModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.storytimethumbnail.StoryTimeThumbnailModule"]
+  }
+}

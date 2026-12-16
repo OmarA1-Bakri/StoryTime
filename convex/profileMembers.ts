@@ -1,6 +1,11 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireAuthenticatedUser, requireOwnerMemberListing } from "./guards";
+import {
+  atPublicMemberRemovalBoundary,
+  commitMemberRemoval,
+  readMemberRemovalStatus,
+} from "./lib/memberRemoval";
 
 export const listMembers = query({
   args: { profileId: v.id("profiles") },
@@ -29,9 +34,16 @@ export const removeMember = mutation({
   args: {
     profileId: v.id("profiles"),
     memberUserId: v.id("users"),
+    assignmentId: v.id("familyProfileAssignments"),
+    expectedUpdatedAt: v.number(),
+    requestId: v.string(),
+    recentAuthProof: v.string(),
   },
-  handler: async (ctx) => {
-    await requireAuthenticatedUser(ctx);
-    throw new Error("membership_lifecycle_not_implemented");
-  },
+  handler: (ctx, { recentAuthProof, ...command }) =>
+    atPublicMemberRemovalBoundary(() => commitMemberRemoval(ctx, command, recentAuthProof)),
+});
+
+export const removalStatus = query({
+  args: { familyId: v.id("families"), requestId: v.string() },
+  handler: (ctx, args) => atPublicMemberRemovalBoundary(() => readMemberRemovalStatus(ctx, args)),
 });

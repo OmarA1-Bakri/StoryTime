@@ -3,6 +3,7 @@ import {
   decideFamilyMigrationVersion,
   FAMILY_TENANT_MIGRATION_VERSION,
   familyCreationRequestSchema,
+  familyStatusSchema,
   familyTenantMetadataSchema,
   planLegacyFamilyMigration,
   resolveFamilyTenantConfig,
@@ -35,6 +36,7 @@ export const createMine = mutation({
       )
       .unique();
     if (replay) {
+      if (replay.status === "ownership_pending") throw new Error("family_ownership_pending");
       familyTenantMetadataSchema.parse(replay);
       if (
         replay.regionKey !== config.regionKey ||
@@ -46,6 +48,14 @@ export const createMine = mutation({
       await ensureCanonicalOwnerMembership(ctx, replay, "created");
       return replay._id;
     }
+
+    const pendingFamily = await ctx.db
+      .query("families")
+      .withIndex("by_owner_status", (q) =>
+        q.eq("ownerUserId", owner._id).eq("status", "ownership_pending"),
+      )
+      .first();
+    if (pendingFamily) throw new Error("family_ownership_pending");
 
     const timestamp = now();
     const familyId = await ctx.db.insert("families", {
@@ -113,7 +123,7 @@ export const backfillOwnerProfiles = internalMutation({
         : "active";
     const families = (
       await Promise.all(
-        (["active", "deleting", "deleted"] as const).map((status) =>
+        familyStatusSchema.options.map((status) =>
           ctx.db
             .query("families")
             .withIndex("by_owner_status", (q) =>

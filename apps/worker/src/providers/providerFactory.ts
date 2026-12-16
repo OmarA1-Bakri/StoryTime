@@ -6,13 +6,28 @@ import {
   MockStructuredStoryProvider,
   OpenAiStructuredStoryProvider,
 } from "./story/StructuredStoryProvider";
-import { GroqTextProvider, MockTextProvider } from "./text/TextProvider";
+import { SubmittedWavProvider } from "./text/SubmittedWavProvider";
+import { MockTextProvider, type TextProvider } from "./text/TextProvider";
 import { FalImageProvider, MockImageProvider } from "./image/ImageProvider";
 
 export type WorkerProviderMode = "mock" | "live";
 
 export function resolveWorkerProviderMode(value: string | undefined): WorkerProviderMode {
-  return value === "live" ? "live" : "mock";
+  if (value === "live") return "live";
+  if (value !== undefined && value !== "mock") {
+    throw new Error("Unsupported AI_MODE; expected mock or live");
+  }
+
+  const { APP_ENV, NODE_ENV } = process.env;
+  if (
+    ![APP_ENV, NODE_ENV].every(
+      (environment) =>
+        environment === undefined || environment === "development" || environment === "test",
+    )
+  ) {
+    throw new Error("Mock worker providers require a development or test environment");
+  }
+  return "mock";
 }
 
 export function createStoryProvider() {
@@ -25,11 +40,16 @@ export function createStoryProvider() {
   );
 }
 
-export function createTextProvider() {
+export function createTextProvider(): TextProvider {
   if (!isLive()) return new MockTextProvider();
   const key = required("GROQ_API_KEY");
   requiredControl("GROQ_ZDR_ENABLED");
-  return new GroqTextProvider(key, process.env.GROQ_STT_MODEL);
+  return new SubmittedWavProvider({
+    apiKey: key,
+    retentionApproved: true,
+    transport: fetch,
+    model: process.env.GROQ_STT_MODEL,
+  });
 }
 
 export function createTrackOutputProvider() {

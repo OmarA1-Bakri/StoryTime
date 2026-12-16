@@ -1,5 +1,28 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createCallFixture } from "./fixtures/callDb";
+import {
+  FAMILY_ID,
+  GUARDIAN_ID,
+  OWNER_ID,
+  PROFILE_ID,
+  type Database,
+} from "./fixtures/invitationDb";
+
+vi.mock("./_generated/server", async () => {
+  const convex = await vi.importActual<typeof import("convex/server")>("convex/server");
+  return {
+    internalMutation: convex.internalMutationGeneric,
+    internalQuery: convex.internalQueryGeneric,
+  };
+});
+
+const { reserveRecordedChapter } = await vi.importActual<{
+  reserveRecordedChapter: {
+    isInternal?: boolean;
+    _handler: (ctx: { db: Database }, args: { callId: string }) => Promise<boolean>;
+  };
+}>("../../../convex/chapterCredits");
 
 const repositoryRoot = new URL("../../../", import.meta.url);
 const publicActorBoundaries = [
@@ -51,11 +74,60 @@ describe("Convex authenticated-actor boundary", () => {
     expect(profiles).toContain("consent_first_profile_creation_not_implemented");
   });
 
-  it("charges chapter ownership to the family owner, not the acting adult", () => {
-    const sessionOps = source("convex/sessionOps.ts");
-    expect(sessionOps).toContain("ownerUserId: family.ownerUserId");
-    expect(sessionOps).toContain('q.eq("userId", family.ownerUserId)');
-    expect(sessionOps).toContain("startedByUserId: user._id");
+  it("reserves the family owner's chapter credit when a guardian started the call", async () => {
+    vi.stubEnv("APP_ENV", "test");
+    try {
+      const { db, tables, runMutation } = createCallFixture();
+      const callId = await db.insert("callSessions", {
+        familyId: FAMILY_ID,
+        profileId: PROFILE_ID,
+        environment: "test",
+        callerAdultId: GUARDIAN_ID,
+        recipientAdultId: OWNER_ID,
+        status: "ACTIVE",
+        open: true,
+        version: 5,
+        authorityRevision: 1,
+      });
+      const chapterId = await db.insert("chapters", {
+        familyId: FAMILY_ID,
+        profileId: PROFILE_ID,
+        status: "RECORDING_STARTING",
+        version: 2,
+      });
+      await db.patch(callId, { chapterId });
+      const actorEntitlementId = await db.insert("entitlements", {
+        userId: GUARDIAN_ID,
+        active: true,
+        remainingAdventureCredits: 3,
+      });
+
+      // Recovery calls the same reservation helper as the recording-start mutation.
+      expect(reserveRecordedChapter.isInternal).toBe(true);
+      expect(await runMutation(() => reserveRecordedChapter._handler({ db }, { callId }))).toBe(
+        true,
+      );
+      expect(tables.chapterCreditLedger).toEqual([
+        expect.objectContaining({
+          ownerUserId: OWNER_ID,
+          familyId: FAMILY_ID,
+          profileId: PROFILE_ID,
+          callId,
+          chapterId,
+          kind: "RESERVE",
+          quantity: 1,
+        }),
+      ]);
+      expect(tables.chapterCreditAccounts).toEqual([
+        expect.objectContaining({ ownerUserId: OWNER_ID, reserved: 1, consumed: 0 }),
+      ]);
+      expect(await db.get(actorEntitlementId)).toMatchObject({
+        userId: GUARDIAN_ID,
+        remainingAdventureCredits: 3,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("returns a bounded family projection to non-owner members", () => {

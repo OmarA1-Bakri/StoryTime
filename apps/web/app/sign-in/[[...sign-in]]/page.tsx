@@ -1,11 +1,8 @@
-import { SignIn } from "@clerk/nextjs";
+import React from "react";
+import { AdultAuth } from "../../AdultAuth";
+
+export const dynamic = "force-dynamic";
 
 export default function SignInPage() {
-  return (
-    <main
-      style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#fbf7ef" }}
-    >
-      <SignIn />
-    </main>
-  );
+  return <AdultAuth mode="sign-in" />;
 }

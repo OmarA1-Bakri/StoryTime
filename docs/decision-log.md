@@ -34,6 +34,7 @@ No owner approval was recorded during this synthesis. `Source-derived` means the
 | `ADR-028` | 2026-07-16 | Provisional    | Use a deterministic FFmpeg sequential-ledger composition spike as the Phase 0 replay baseline; expand it with layouts, captions, degraded intervals, and sync fixtures in Phase 5                                            | Measured ST-012 synthetic evidence; media engineering review pending    |
 | `ADR-029` | 2026-07-16 | Provisional    | Migrate the scaffold schema and state machines additively: version new records/events, backfill non-production data, verify dual-read parity, cut writers/readers, then remove legacy fields in a later reversible migration | No linked production Convex deployment; backend/security review pending |
 | `ADR-030` | 2026-07-16 | Provisional    | Provider privacy controls are exact attestations enforced by the registry, production prebuild, and live worker constructors; credentials alone never enable child-data processing                                           | Provider policies; legal/privacy and account verification pending       |
+| `ADR-031` | 2026-12-13 | Provisional    | Use a server-issued, action-bound, single-use proof of recent adult authentication for protected consent operations and first-profile activation                                                                             | Clerk session-token contract; security/engineering review pending       |
 
 ## ADR-001 — Setup-only phase
 
@@ -58,6 +59,12 @@ The current generic `status` fields and conflated session/chapter/recording life
 ## ADR-030 — Provider-control attestations
 
 OpenAI ZDR approval, Groq ZDR enablement, fal private output, and fal media-retention verification are represented as explicit environment attestations whose only accepted live value is `true`. They default to `false`. The capability registry reports each false or absent attestation as missing, the production web prebuild invokes the environment guard, and worker constructors repeat the provider-specific check before creating a live adapter. An attestation records a verified account control; it does not change provider settings and may be set only after account evidence and the required legal/privacy review exist. This layered refusal prevents a credential-only configuration from processing child data while keeping local mock development deterministic.
+
+## ADR-031 — Adult reverification for consent and first-profile activation
+
+Use an opaque, server-issued `recentAuthProof` for `consentOps:begin`, `consentOps:renew`, `consentOps:withdraw`, and `profiles:activateFirst`. Derive freshness from a verified Clerk session token and cap it conservatively at five minutes. Bind a proof lasting at most 60 seconds to the verified issuer, adult subject and session, environment, random nonce, and exact command. Convex consumes it atomically with the authorized write and keeps family authority and provider-backed consent as independent checks. The existing `storytime_reauthenticated_at` read has no supported issuance path identified in this repository.
+
+Status is provisional pending security and engineering review. See the [trust boundary, configuration, rollback, and synthetic verification checklist](adult-reverification.md).
 
 ## Pending owner/pre-production decisions
 
