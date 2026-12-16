@@ -27,12 +27,50 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         run: pnpm --filter @storytime/web exec playwright install --with-deps chromium
-      - name: Install FFmpeg and ffprobe
+      - name: Build FFmpeg and ffprobe 8.1.1 from signed source
         shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ffmpeg
-          ffmpeg -version
-          ffprobe -version
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential nasm pkg-config libx264-dev libwebp-dev \
+            libfreetype-dev libharfbuzz-dev zlib1g-dev
+
+          build_dir="$(mktemp -d "${RUNNER_TEMP}/ffmpeg-build.XXXXXX")"
+          trap 'rm -rf -- "$build_dir"' EXIT
+          cd "$build_dir"
+          archive=ffmpeg-8.1.1.tar.xz
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 120 \
+            --remote-name "https://ffmpeg.org/releases/$archive" \
+            --remote-name "https://ffmpeg.org/releases/$archive.asc" \
+            --remote-name https://ffmpeg.org/ffmpeg-devel.asc
+
+          # Pin the release signing fingerprint published at https://ffmpeg.org/download.html.
+          gpg --batch --dearmor --output ffmpeg-release.gpg ffmpeg-devel.asc
+          gpgv --keyring "$PWD/ffmpeg-release.gpg" --status-fd 1 "$archive.asc" "$archive" \
+            | grep -E '^\[GNUPG:\] VALIDSIG FCF986EA15E6E293A5644F10B4322F04D67658D8 '
+
+          tar -xf "$archive"
+          cd ffmpeg-8.1.1
+          ./configure --prefix="$RUNNER_TEMP/ffmpeg-8.1.1" \
+            --disable-autodetect --disable-doc --disable-debug --disable-ffplay \
+            --enable-gpl --enable-libx264 --enable-libwebp --enable-zlib \
+            --enable-libfreetype --enable-libharfbuzz
+          make -j "$(nproc)"
+          make install
+          printf '%s\n' "$RUNNER_TEMP/ffmpeg-8.1.1/bin" >> "$GITHUB_PATH"
+      - name: Verify FFmpeg and ffprobe on PATH
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in ffmpeg ffprobe; do
+            resolved="$(command -v "$tool")"
+            printf '%s\n' "$resolved"
+            test "$resolved" = "$RUNNER_TEMP/ffmpeg-8.1.1/bin/$tool"
+            version="$("$tool" -version)"
+            first_line="${version%%$'\n'*}"
+            printf '%s\n' "$first_line"
+            test "${first_line%% Copyright*}" = "$tool version 8.1.1"
+          done
       - name: Run merge gate
         run: pnpm check
