@@ -72,5 +72,9 @@ jobs:
             printf '%s\n' "$first_line"
             test "${first_line%% Copyright*}" = "$tool version 8.1.1"
           done
+          # The paired chapter fixture forwards these paths without inheriting PATH.
+          printf 'FFMPEG_PATH=%s\nFFPROBE_PATH=%s\n' \
+            "$RUNNER_TEMP/ffmpeg-8.1.1/bin/ffmpeg" \
+            "$RUNNER_TEMP/ffmpeg-8.1.1/bin/ffprobe" >> "$GITHUB_ENV"
       - name: Run merge gate
         run: pnpm check
